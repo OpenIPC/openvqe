@@ -5,8 +5,9 @@ reduction, echo cancellation, gain control) that come as binaries from each
 chip vendor, or not at all. OpenVQE asks whether one open, configurable engine
 can replace them, and measures the answer before writing it.
 
-**Status: the benchmark works; the engine is not written yet.** The bench runs
-existing open engines on the same clips and scores them. Ideas, corrections to
+**Status: the benchmark works and has [first results](docs/results.md), vendor
+engines included; the engine is being written.** The bench runs existing engines
+on the same clips and scores them. Ideas, corrections to
 the method and new engines are welcome as issues and pull requests.
 
 ## Run it
