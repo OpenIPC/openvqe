@@ -6,7 +6,8 @@ chip vendor, or not at all. OpenVQE asks whether one open, configurable engine
 can replace them, and measures the answer before writing it.
 
 **Status: the benchmark works and has [first results](docs/results.md), vendor
-engines included; the engine is being written.** The bench runs existing engines
+engines included; the engine does echo and noise, and has
+[a list of what it still lacks](docs/spec.md).** The bench runs existing engines
 on the same clips and scores them. Ideas, corrections to
 the method and new engines are welcome as issues and pull requests.
 
@@ -24,14 +25,24 @@ python3 bench/fetch_models.py
 .venv/bin/python bench/check_metrics.py    # do the scores rank known damage correctly?
 ```
 
+One command does all of it from a clean clone and compares every score with the
+published ones:
+
+```sh
+scripts/reproduce.sh                       # or: scripts/reproduce.sh openvqe
+```
+
 Scores are kept in `work/`, so a second run only does what changed.
 
 ## What is here
 
 | Path | |
 |---|---|
+| `include/openvqe.h`, `src/` | the engine: echo cancellation and noise reduction, 8 and 16 kHz, floating point |
 | `engines/` | SpeexDSP, WebRTC (NS, AEC, AECM, AGC), RNNoise, GTCRN and a passthrough, one program each |
 | `bench/` | dataset list, test cases, scores, report |
+| `results/` | every published figure as data; the tables are generated from it |
+| `docs/spec.md` | what the engine has to reach, how each point is checked, what is not met yet |
 | `docs/protocol.md` | how to add an engine, in this repository or outside it |
 | `docs/method.md` | what is measured, and what the numbers cannot tell you |
 | `docs/dataset.md` | where the clips come from and their licences |

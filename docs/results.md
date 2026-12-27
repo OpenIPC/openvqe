@@ -1,92 +1,189 @@
-# First results, December 2026
+# Results
 
-Held-out clips: 32 for noise reduction, 40 for echo, plus 32 cases of clean
-speech over a real echo. [method.md](method.md) explains the scores.
+Every table here is written by `bench/report.py` from the files in `results/`,
+clip by clip scores included. `scripts/reproduce.sh` gets the open engines'
+scores again from a clean clone. [spec.md](spec.md) says what the engine has
+to reach, [method.md](method.md) what the scores mean.
 
-**Noise reduction: no vendor engine is clearly ahead of plain SpeexDSP. The
-neural open engines sound clearly better and cost far too much as they stand.**
-
-**Echo cancellation: WebRTC's AEC at its mildest setting removes about as much
-echo as the best vendor engines, SigmaStar's and Novatek's, and leaves less of
-it audible. It harms the talker slightly more (ESTOI 0.02 to 0.04 lower), and
-takes about twice SigmaStar's CPU (timed at its default setting).**
+- **Echo: OpenVQE beats HiSilicon's engine on echo removed, echo rating and
+  talker clarity, whether or not the echo's delay is known.** With an unknown
+  delay it removes more than any engine that keeps the talker intelligible.
+  AECM, XM and Axera remove as much, and the talker with it.
+- **It is not the best at everything.** With the delay known, Rockchip removes
+  11 dB more on average (just inside the error of 16 clips), and WebRTC AEC has a slightly better echo rating. SigmaStar and
+  Rockchip rate better for other damage when both ends talk (`deg_mos`).
+- **Noise: OpenVQE is level with the vendors on DNSMOS, not ahead**, and gives up
+  0.01 to 0.02 of ESTOI to HiSilicon and SpeexDSP. No vendor is clearly ahead of
+  plain SpeexDSP. RNNoise and GTCRN score far higher; RNNoise needs 17 to 32 %
+  of a core.
+- **No engine tested helped a speech recogniser.** It made the fewest mistakes
+  on untouched sound.
 
 ## Noise reduction, 16 kHz
 
-DNSMOS overall / ESTOI. Higher is better.
+DNSMOS overall / ESTOI on 32 held-out clips. Higher is better.
 
-| Engine | −5 dB | 5 dB | 15 dB | quiet talker | CPU, Cortex-A7 | CPU, MIPS XBurst |
-|---|---|---|---|---|---|---|
-| untouched | 1.50 / 0.47 | 2.20 / 0.72 | 2.81 / 0.89 | 2.20 / 0.72 | | |
-| HiSilicon `libhive_ANR` | 1.67 / 0.47 | 2.41 / 0.72 | 2.90 / 0.89 | 2.36 / 0.72 | **1.7 %** | |
-| Goke `libvqe_talkv2`, one stage ¹ | 1.66 / 0.44 | 2.42 / 0.67 | 2.87 / 0.83 | 2.40 / 0.67 | 6.8 % | |
-| XM `libxmaudio3a` | 1.68 / 0.46 | 2.47 / 0.70 | 2.83 / 0.86 | 2.46 / 0.70 | | |
-| Axera `libax_audio_3a` | 1.71 / 0.46 | 2.41 / 0.70 | 2.84 / 0.86 | 2.41 / 0.70 | | |
-| Rockchip `RKAP_ANR` | 1.73 / 0.45 | 2.48 / 0.69 | 2.95 / 0.86 | 2.48 / 0.68 | table below | |
-| SigmaStar `libAPC` | 1.61 / 0.48 | 2.51 / 0.72 | 2.95 / 0.89 | 2.51 / 0.72 | table below | |
-| Novatek `audlib_anr` | 1.68 / 0.47 | 2.47 / 0.71 | 2.89 / 0.88 | 2.44 / 0.68 | table below | |
-| SpeexDSP, fixed point | 1.58 / 0.48 | 2.46 / 0.73 | 2.89 / 0.89 | 2.46 / 0.71 | 1.9 % | 2.5 % |
-| WebRTC NS, fixed point | 1.68 / 0.46 | 2.47 / 0.70 | 2.83 / 0.86 | 2.46 / 0.70 | 2.2 % | 3.0 % |
-| RNNoise 0.1.1 | 2.08 / 0.49 | 2.65 / 0.76 | 3.04 / 0.92 | 2.61 / 0.77 | 28 % | 38 % |
-| GTCRN | **2.39 / 0.60** | **2.90 / 0.82** | **3.21 / 0.92** | **2.76 / 0.79** | 96 % ² | |
+<!-- noise -->
+| Engine | −5 dB | 5 dB | 15 dB | quiet talker |
+|---|---|---|---|---|
+| untouched | 1.50 / 0.47 | 2.20 / 0.72 | 2.81 / 0.89 | 2.20 / 0.72 |
+| **OpenVQE** | 1.75 / 0.45 | 2.49 / 0.71 | 2.87 / 0.88 | 2.48 / 0.71 |
+| SpeexDSP, fixed point | 1.58 / 0.48 | 2.46 / 0.73 | 2.89 / 0.89 | 2.46 / 0.71 |
+| SpeexDSP, float | 1.58 / 0.49 | 2.47 / 0.73 | 2.89 / 0.89 | 2.46 / 0.71 |
+| WebRTC NS, fixed point | 1.68 / 0.46 | 2.47 / 0.70 | 2.83 / 0.86 | 2.46 / 0.70 |
+| WebRTC NS, float | 1.67 / 0.46 | 2.46 / 0.70 | 2.82 / 0.86 | 2.45 / 0.70 |
+| RNNoise 0.1.1 | 2.08 / 0.49 | 2.65 / 0.76 | 3.04 / 0.92 | 2.61 / 0.77 |
+| GTCRN | 2.39 / 0.60 | 2.90 / 0.82 | 3.21 / 0.92 | 2.76 / 0.79 |
+| HiSilicon | 1.67 / 0.47 | 2.41 / 0.72 | 2.90 / 0.89 | 2.36 / 0.72 |
+| Goke, one stage ¹ | 1.66 / 0.44 | 2.42 / 0.67 | 2.87 / 0.83 | 2.40 / 0.67 |
+| XM | 1.68 / 0.46 | 2.47 / 0.70 | 2.83 / 0.86 | 2.46 / 0.70 |
+| Axera | 1.71 / 0.46 | 2.41 / 0.70 | 2.84 / 0.86 | 2.41 / 0.70 |
+| Rockchip ANR | 1.73 / 0.45 | 2.48 / 0.69 | 2.95 / 0.86 | 2.48 / 0.68 |
+| Rockchip 3A ² | 1.68 / 0.42 | 2.45 / 0.64 | 2.82 / 0.79 | 2.39 / 0.60 |
+| SigmaStar | 1.61 / 0.48 | 2.51 / 0.72 | 2.95 / 0.89 | 2.51 / 0.72 |
+| Novatek ² | 1.68 / 0.47 | 2.47 / 0.71 | 2.89 / 0.88 | 2.44 / 0.68 |
+<!-- /noise -->
 
-¹ The only one of its stages we could confirm we were driving. Its others may
-do better. Timed on a GK7205V510, not the same chip as the rest of the column.
-² Generated C with no optimisation: an upper bound.
+¹ The only one of its stages we could confirm we were driving.
+
+Words a recogniser (faster-whisper large-v3-turbo) gets wrong, against what it
+hears in the clean clips; 880 words:
+
+<!-- words -->
+| Engine | 5 dB | −5 dB |
+|---|---|---|
+| untouched | 3.3 % | 20.9 % |
+| SpeexDSP, fixed point | 4.1 % | 24.4 % |
+| WebRTC NS, fixed point | 3.4 % | 23.1 % |
+| RNNoise 0.1.1 | 5.7 % | 42.5 % |
+| GTCRN | 6.0 % | 31.2 % |
+| HiSilicon | 4.4 % | 28.6 % |
+| Goke, one stage ¹ | 4.5 % | 26.8 % |
+<!-- /words -->
 
 ## Echo cancellation, 16 kHz
 
-Reference delay removed, except `raw`. ERLE is echo removed; ESTOI is how much
-of the near-end talker survives, with the echo as loud as they are (untouched:
-0.60).
+16 far-end clips and 16 clips of a known talker over a real echo, held out.
+`raw` is the recording as made; in `aligned` the echo's delay is taken out of
+the reference. The echo rating is AECMOS, 1 to 5. ESTOI is how much of the
+talker survives, with the echo as loud as they are, and 10 dB below.
 
-| Engine | ERLE raw | ERLE aligned | Talker ESTOI | CPU, Cortex-A7 | CPU, MIPS XBurst |
+<!-- echo -->
+| Engine | removed, raw | removed, aligned | echo rating, raw | aligned | talker ESTOI, 0 dB | 10 dB |
+|---|---|---|---|---|---|---|
+| untouched | 0.0 dB | 0.0 dB | 1.88 | 1.88 | 0.60 | 0.81 |
+| **OpenVQE** | 14.6 dB | 14.5 dB | 4.17 | 4.16 | 0.68 | 0.87 |
+| SpeexDSP, fixed point | 3.2 dB | 3.9 dB | 3.49 | 3.94 | 0.64 | 0.85 |
+| SpeexDSP, float | 4.3 dB | 6.0 dB | 3.00 | 3.32 | 0.67 | 0.86 |
+| WebRTC AEC | 6.7 dB | 14.0 dB | 3.36 | 4.41 | 0.59 | 0.79 |
+| WebRTC AECM | 15.0 dB | 15.1 dB | 4.26 | 4.28 | 0.38 | 0.59 |
+| HiSilicon | 2.9 dB | 7.6 dB | 2.97 | 3.76 | 0.61 | 0.81 |
+| XM | 15.0 dB | 15.1 dB | 4.26 | 4.28 | 0.38 | 0.59 |
+| Axera | 16.1 dB | 15.3 dB | 4.27 | 4.28 | 0.40 | 0.59 |
+| Rockchip 3A ² | 1.0 dB | 25.5 dB | 2.11 | 3.91 | 0.56 | 0.74 |
+| SigmaStar | 6.9 dB | 16.5 dB | 2.90 | 3.68 | 0.63 | 0.82 |
+| Novatek ² | 4.7 dB | 11.4 dB | 2.71 | 3.57 | 0.64 | 0.83 |
+| Novatek, no leakage estimate ² | 6.5 dB | 17.4 dB | 2.84 | 4.00 | 0.62 | 0.82 |
+<!-- /echo -->
+
+² With its own noise reduction on, which flatters the echo removed.
+
+## CPU, 16 kHz
+
+Median of three runs on 10 s from the held-out set, as a share of one core.
+Compare within a column: the chips differ in speed. `bench/cpu.py` measures it.
+
+Noise reduction:
+
+<!-- cpu-ns -->
+| Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 |
 |---|---|---|---|---|---|
-| HiSilicon `libhive_AEC` | 2.9 dB | 7.6 dB | 0.61 | 7.5 % | |
-| XM (AECM) | 15.0 dB | 15.1 dB | 0.38 | | |
-| Axera (AECM) | 16.1 dB | 15.3 dB | 0.40 | | |
-| SigmaStar `libAEC` | 6.9 dB | 16.5 dB | 0.63 | table below | |
-| Novatek `audlib_aec` ⁴ | 4.7 dB | 11.4 dB | 0.64 | table below | |
-| the same, leakage estimate off ⁴ | 6.5 dB | 17.4 dB | 0.62 | | |
-| Rockchip `RKAP_3A` ⁴ | 1.0 dB | 25.5 dB | 0.56 | table below | |
-| WebRTC AEC, mildest setting | 6.7 dB | 14.0 dB | 0.59 | 10 % | 16 % ³ |
-| WebRTC AECM | 15.0 dB | 15.1 dB | 0.38 | 3.4 % | 4.2 % |
-| SpeexDSP, float | 4.3 dB | 6.0 dB | **0.67** | 8.3 % | 13 % |
-| SpeexDSP, fixed point | 3.2 dB | 3.9 dB | 0.64 | 8.6 % | 10 % |
+| **OpenVQE** | 1.9 % | 3.0 % | 2.7 % | 3.4 % | 2.9 % |
+| SpeexDSP, fixed point | 1.1 % | 1.9 % | 2.1 % | 2.1 % | 1.9 % |
+| SpeexDSP, float | 1.7 % | 2.9 % | 2.5 % | 3.3 % | 3.0 % |
+| WebRTC NS, fixed point | 1.3 % | 2.2 % | 2.4 % | 2.4 % | 2.2 % |
+| WebRTC NS, float | 4.2 % | 7.1 % | 9.8 % | 7.8 % | 7.2 % |
+| RNNoise 0.1.1 | 17.3 % | 28.9 % | 29.1 % | 32.2 % | 28.4 % |
+| HiSilicon |  | 1.8 % |  |  |  |
+| Rockchip ANR | 0.9 % |  |  |  |  |
+| SigmaStar |  |  |  | 2.8 % |  |
+| Novatek ² |  |  | 3.3 % |  |  |
+| HiSilicon, for Hi3516AV300 |  |  |  |  | 1.8 % |
+<!-- /cpu-ns -->
 
-³ Timed at the default setting.
-⁴ With its own noise reduction on, which flatters the echo removed.
+Echo cancellation:
 
-XM's scores match our own build of WebRTC's code almost to the digit.
+<!-- cpu-aec -->
+| Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 |
+|---|---|---|---|---|---|
+| **OpenVQE** | 4.7 % | 7.6 % | 7.4 % | 8.5 % | 7.0 % |
+| SpeexDSP, fixed point | 5.2 % | 8.5 % | 8.2 % | 9.5 % | 8.4 % |
+| SpeexDSP, float | 5.1 % | 8.4 % | 8.4 % | 9.4 % | 8.2 % |
+| WebRTC AEC | 6.2 % | 10.3 % | 9.3 % | 11.5 % | 10.4 % |
+| WebRTC AECM | 2.1 % | 3.3 % | 3.2 % | 3.7 % | 3.4 % |
+| HiSilicon |  | 7.6 % |  |  |  |
+| Rockchip 3A ² | 7.1 % |  |  |  |  |
+| SigmaStar |  |  |  | 6.2 % |  |
+| Novatek ² |  |  | 9.8 % |  |  |
+| HiSilicon, for Hi3516AV300 |  |  |  |  | 7.6 % |
+<!-- /cpu-aec -->
 
-## CPU on the vendors' own chips, 16 kHz
+GTCRN runs here through ONNX Runtime only, so it has no figure for a camera.
 
-The chips differ in speed, so compare within a column.
+## Size
 
-| Engine | Rockchip RV1109 | SigmaStar SSC33x | Novatek NT98566 |
+What an engine adds to a Cortex-A7 program and to its squashfs (xz), by
+`bench/size.py`. Open engines count with the maths functions they pull in.
+Vendor libraries count whole, including stages we did not use.
+
+<!-- size -->
+| What | Code and constants | In a compressed image |
+|---|---|---|
+| **OpenVQE**, noise and echo | 24 KB | 18 KB |
+| SpeexDSP, fixed point, noise and echo | 85 KB | 72 KB |
+| SpeexDSP, float, noise and echo | 74 KB | 50 KB |
+| WebRTC NS, NSX, AEC and AECM | 166 KB | 119 KB |
+| RNNoise 0.1.1 | 135 KB | 134 KB |
+| HiSilicon, noise | 48 KB | 22 KB |
+| HiSilicon, echo | 58 KB | 29 KB |
+| Axera, whole library | 182 KB | 92 KB |
+| Goke, whole library | 187 KB | 90 KB |
+| Rockchip 3A, whole library | 66 KB | 30 KB |
+<!-- /size -->
+
+## What was run
+
+Vendor libraries are named by the start of their SHA-256. They cannot be
+published, nor can the programs that call them, so their rows can be recomputed
+from `results/scores.csv` but not rerun from here.
+
+<!-- engines -->
+| Engine | What was run | Where | Settings |
 |---|---|---|---|
-| **vendor noise reduction** | 0.9 % | 2.8 % | 3.2 % |
-| SpeexDSP, fixed point | 1.2 % | 2.1 % | 2.2 % |
-| WebRTC NS, fixed point | 1.4 % | 2.5 % | 2.4 % |
-| RNNoise 0.1.1 | 17 % | 32 % | 26 % |
-| **vendor echo cancellation** | 7.4 % ⁴ | 6.2 % | 9.5 % ⁴ |
-| SpeexDSP, fixed point | 5.1 % | 9.6 % | 8.2 % |
-| WebRTC AECM | 2.0 % | 3.8 % | 3.1 % |
-| WebRTC AEC, default setting | 6.2 % | 12 % | 8.8 % |
-
-Novatek's noise reducer delays the sound by 96 ms; SigmaStar's by 12 ms.
+| untouched | `engines/passthrough.c` | x86-64 | defaults |
+| **OpenVQE** | `src/` | x86-64 | defaults |
+| SpeexDSP, fixed point | SpeexDSP | x86-64 | defaults |
+| SpeexDSP, float | SpeexDSP | x86-64 | defaults |
+| WebRTC NS, fixed point | WebRTC, C cores | x86-64 | defaults |
+| WebRTC NS, float | WebRTC, C cores | x86-64 | defaults |
+| WebRTC AEC | WebRTC, C cores | x86-64 | `aec_level=0`, chosen on `tune` |
+| WebRTC AECM | WebRTC, C cores | x86-64 | defaults |
+| RNNoise 0.1.1 | RNNoise | x86-64 | defaults |
+| GTCRN | GTCRN, ONNX Runtime | x86-64 | defaults |
+| HiSilicon | `libhive_ANR.so` 2824cc44…, `libhive_AEC.so` b32b6a22… | QEMU | defaults |
+| Goke, one stage ¹ | `libvqe_talkv2.so` 084cb450… | QEMU | `pnr` only |
+| XM | `libxmaudio3a.a` 7cf54996… | QEMU | defaults |
+| Axera | `libax_audio_3a.so` 0b4ceae9… | QEMU | defaults |
+| Rockchip ANR | `libRKAP_ANR.so` 07666054… | RV1109 | defaults |
+| Rockchip 3A ² | `libRKAP_3A.so` 8a4f605b… | RV1109 | the SDK's parameter file |
+| SigmaStar | `libAPC_LINUX.a` dcb76ccb…, `libAEC_LINUX.a` fb2864b6… | SSC33x | `anr_speed=2` on `tune` |
+| Novatek ² | `anr.o` 5e8a42d9…, `aud_aec.o` 164bbc21… | QEMU | `nr_db=25`, `filter_len=1024`, `aec_frame=128` on `tune` |
+| Novatek, no leakage estimate ² | the same | QEMU | and `leak_est=0` |
+| HiSilicon, for Hi3516AV300 | `libhive_ANR.so` 2f4edc18…, `libhive_AEC.so` cfa4c590… | Hi3516AV300, CPU only | defaults |
+<!-- /engines -->
 
 ## What this does not show
 
 - Anyka, Ingenic and Fullhan engines are not measured.
-- Settings were chosen on separate tuning clips; most engines kept their
-  defaults. Changed: WebRTC AEC, SigmaStar noise reduction (fast adaptation),
-  Novatek (noise strength 25; echo filter of 1024 taps, as its default
-  removed almost nothing).
-- With 16 clips per echo condition, Rockchip's lead in aligned echo removed
-  over SigmaStar is within the error, and so are the differences of
-  WebRTC AEC and of Novatek with its leakage estimate off.
-- Automatic scores only: nobody has listened to these clips for a rating.
-- No clip was recorded with a camera's own microphone.
-- CPU is process time at 16 kHz: three runs of 30 s on a Hi3516EV300 and of
-  10 s on the vendors' chips, two of 10 s on a T23N. A Hi3516AV300 was within 5 % of the first.
+- Automatic scores only: nobody has rated these clips by ear.
+- All sound is from public datasets, none from a camera's own microphone.

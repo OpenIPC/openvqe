@@ -1,0 +1,11 @@
+engine,code_bytes,squashfs_bytes
+openvqe,24164,17567
+speexdsp-fixed,84940,72358
+speexdsp-float,73836,50234
+webrtc,165956,118838
+rnnoise01,135316,133873
+hisi-noise,47964,22163
+hisi-echo,58076,28983
+axera,182312,92389
+goke-talkv2,186852,89932
+rockchip-3a,65792,30258

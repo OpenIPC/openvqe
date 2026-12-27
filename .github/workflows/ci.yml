@@ -30,3 +30,12 @@ jobs:
       - run: ctest --test-dir build --output-on-failure --no-tests=error -j4
         env:
           OVQ_RUN: ${{ matrix.run }}
+  scores:
+    # a clean clone has to give the scores we publish for our own engine
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pipx install uv
+      - run: scripts/reproduce.sh passthrough,openvqe

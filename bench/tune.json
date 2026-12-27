@@ -1,0 +1,299 @@
+{
+ "aec chosen": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec OVER=0": {
+  "cmd": [
+   "env",
+   "OVER=0",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec OVER=3": {
+  "cmd": [
+   "env",
+   "OVER=3",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec OVER=30": {
+  "cmd": [
+   "env",
+   "OVER=30",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec SHARE=0": {
+  "cmd": [
+   "env",
+   "SHARE=0",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec SHARE=.1": {
+  "cmd": [
+   "env",
+   "SHARE=.1",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec RISE=.03": {
+  "cmd": [
+   "env",
+   "RISE=.03",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec DECAY=.8": {
+  "cmd": [
+   "env",
+   "DECAY=.8",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec FORGET=1e-3": {
+  "cmd": [
+   "env",
+   "FORGET=1e-3",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec FORGET=5e-5": {
+  "cmd": [
+   "env",
+   "FORGET=5e-5",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec PDN=.3": {
+  "cmd": [
+   "env",
+   "PDN=.3",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec tail 32 ms": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0",
+   "aec_tail_ms=32"
+  ]
+ },
+ "aec tail 128 ms": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0",
+   "aec_tail_ms=128"
+  ]
+ },
+ "aec tail 200 ms": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0",
+   "aec_tail_ms=200"
+  ]
+ },
+ "ns chosen": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns DD=.98": {
+  "cmd": [
+   "env",
+   "DD=.98",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns DD=.92": {
+  "cmd": [
+   "env",
+   "DD=.92",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns NUP=.1": {
+  "cmd": [
+   "env",
+   "NUP=.1",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns NUP=.4": {
+  "cmd": [
+   "env",
+   "NUP=.4",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns NBIAS=1.5": {
+  "cmd": [
+   "env",
+   "NBIAS=1.5",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns NBIAS=2": {
+  "cmd": [
+   "env",
+   "NBIAS=2",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns 15 dB": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1",
+   "ns_db=15"
+  ]
+ },
+ "ns 25 dB": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1",
+   "ns_db=25"
+  ]
+ },
+ "aec LOWB=1": {
+  "cmd": [
+   "env",
+   "LOWB=1",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec LOWB=2": {
+  "cmd": [
+   "env",
+   "LOWB=2",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec LOWB=5": {
+  "cmd": [
+   "env",
+   "LOWB=5",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec LOWB=8": {
+  "cmd": [
+   "env",
+   "LOWB=8",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec LOWB=1e12": {
+  "cmd": [
+   "env",
+   "LOWB=1e12",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ }
+}
