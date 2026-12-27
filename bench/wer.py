@@ -45,4 +45,5 @@ F = ROOT / 'results/wer.csv'
 old = {(r['engine'], r['cond'], r['clip']): (r['words'], r['errors']) for r in csv.DictReader(F.open())} if F.exists() else {}
 with F.open('w', newline='') as f:
     w = csv.writer(f, lineterminator='\n'); w.writerow(('engine', 'cond', 'clip', 'words', 'errors'))
-    w.writerows(k + v for k, v in sorted((old | res).items()))
+    done = {k[:2] for k in res}  # an engine heard again loses all its old clips
+    w.writerows(k + v for k, v in sorted(({k: v for k, v in old.items() if k[:2] not in done} | res).items()))
