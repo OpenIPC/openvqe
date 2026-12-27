@@ -2,7 +2,11 @@
  *   aec=0|1  aec_tail_ms  aec_max_delay_ms  aec_db   ns=0|1  ns_db
  *   hpf_hz   agc=0|1  agc_target_db  agc_max_db
  * Here echo, high-pass and gain control are off unless asked for. */
+#ifdef OVQ_FIXED
+#define OVQ_ENGINE_NAME "openvqe-fixed"
+#else
 #define OVQ_ENGINE_NAME "openvqe"
+#endif
 #include "ovq_host.h"
 #include "openvqe.h"
 static void *ovq_create(int rate, const OvqConfig *c, int *frame) {

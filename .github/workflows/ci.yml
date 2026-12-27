@@ -38,4 +38,4 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: '3.13'}
       - run: pipx install uv
-      - run: scripts/reproduce.sh passthrough,openvqe
+      - run: scripts/reproduce.sh passthrough,openvqe,openvqe-fixed
