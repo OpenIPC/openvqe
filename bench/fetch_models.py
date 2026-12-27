@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
 """Fetch the scoring models (DNSMOS P.835, AECMOS) into models/."""
-import hashlib, pathlib, urllib.request
+import hashlib, pathlib
+from net import get
 M = pathlib.Path(__file__).resolve().parent.parent / 'models'
 FILES = {
     'dnsmos_p835.onnx': ('microsoft/DNS-Challenge', '785ab12275d5cf9341c5e946b0eee9f8825ece3b', 'DNSMOS/DNSMOS/sig_bak_ovr.onnx', '269fbebdb513aa23cddfbb593542ecc540284a91849ac50516870e1ac78f6edd'),
@@ -12,7 +13,7 @@ for name, (repo, commit, path, sha) in FILES.items():
     out = M / name
     if out.exists() and hashlib.sha256(out.read_bytes()).hexdigest() == sha:
         continue
-    blob = urllib.request.urlopen(f'https://raw.githubusercontent.com/{repo}/{commit}/{path}').read()
+    blob = get(f'https://raw.githubusercontent.com/{repo}/{commit}/{path}')
     if hashlib.sha256(blob).hexdigest() != sha:
         raise SystemExit(f'{name}: wrong SHA-256')
     out.write_bytes(blob)
