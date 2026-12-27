@@ -19,7 +19,7 @@ jobs:
           - {name: mipsel, pkg: gcc-mipsel-linux-gnu, cc: mipsel-linux-gnu-gcc, cpu: mips, run: qemu-mipsel-static}
     name: ${{ matrix.name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - if: matrix.pkg
         run: sudo apt-get update -q && sudo apt-get install -yq qemu-user-static ${{ matrix.pkg }}
       - run: scripts/fetch-deps.sh
@@ -34,8 +34,8 @@ jobs:
     # a clean clone has to give the scores we publish for our own engine
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: {python-version: '3.13'}
       - run: pipx install uv
       - run: scripts/reproduce.sh passthrough,openvqe

@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """How the `dev` clips were chosen: at random with a fixed seed, among those not
 in `tune` or `test`. Chooses again and fails if bench/dataset.tsv differs."""
-import json, pathlib, random, sys, urllib.request
+import json, pathlib, random, sys
+from net import get as fetch
 ROWS = [l.rstrip('\n').split('\t') for l in open(pathlib.Path(__file__).parent / 'dataset.tsv') if not l.startswith('#')]
 DEV = {r[1]: r[4] for r in ROWS if '/dev/' in r[1]}; ROWS = [r for r in ROWS if '/dev/' not in r[1]]
 def tree(repo, sha, path):
-    get = lambda s: json.load(urllib.request.urlopen(f'https://api.github.com/repos/{repo}/git/trees/{s}'))
+    get = lambda s: json.loads(fetch(f'https://api.github.com/repos/{repo}/git/trees/{s}'))
     for p in path.split('/'): sha = [x['sha'] for x in get(sha)['tree'] if x['path'] == p][0]
     t = get(sha); assert not t['truncated']
     return sorted(x['path'] for x in t['tree'])
