@@ -61,6 +61,7 @@ struct OpenVqe {
     float env[KMAX], usual[KMAX], follow[KMAX];
     struct { float mic, far, micmean, farmean, mm, ff, mf; } band[BANDS];
     float open;
+    int seen;                  /* blocks the bands have heard, to 255 */
     float noise[KMAX], spp[KMAX], clean[KMAX];
     float slow[KMAX], low[KMAX]; /* the least there was before the echo is known */
     int blocks, known;
@@ -117,6 +118,8 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
         const double w = 6.283185307179586 * c->hpf_hz / c->rate, a = sin(w) * (i ? .3826834323650898 : .9238795325112867), n0 = 1 / (1 + a);
         v->hc[i][0] = (float)((1 + cos(w)) / 2 * n0); v->hc[i][1] = (float)(2 * cos(w) * n0); v->hc[i][2] = (float)((a - 1) * n0);
     }
+    /* a likeness is chance until there is more to it than this */
+    for (int b = 0; b < BANDS; b++) v->band[b].mm = v->band[b].ff = 4.f;
     v->gain = v->cut = 1.f;
     v->target = powf(10.f, (float)c->agc_target_db / 10.f);
     v->most = powf(10.f, (float)c->agc_max_db / 20.f);
@@ -305,13 +308,16 @@ static void unfound(OpenVqe *v, const cpx *D, const cpx *E) {
         now += v->env[k]; usual += v->usual[k];
         left += pw(E[k]); may += v->follow[k] * v->env[k]; hiss += v->noise[k];
     }
-    if (now > .01f * usual && now > 1e-5f) for (int b = 0; b < BANDS; b++) {
+    const int hear = now > .01f * usual && now > 1e-5f;
+    v->seen += hear && v->seen < 255;
+    const float slow = 1.f / (float)(1 << (31 - __builtin_clz((unsigned)v->seen + 1)));
+    if (hear) for (int b = 0; b < BANDS; b++) {
         float m = 0, f = 0;
         for (int k = B0 + 4 * b; k < B0 + 4 * b + 4; k++) { m += pw(D[k]); f += v->env[k]; }
         v->band[b].mic += .3f * (m - v->band[b].mic); v->band[b].far += .3f * (f - v->band[b].far);
         m = log2f(v->band[b].mic + 1e-6f); f = log2f(v->band[b].far + 1e-6f);
-        m -= v->band[b].micmean += (m - v->band[b].micmean) / 256;
-        f -= v->band[b].farmean += (f - v->band[b].farmean) / 256;
+        m -= v->band[b].micmean += slow * (m - v->band[b].micmean);
+        f -= v->band[b].farmean += slow * (f - v->band[b].farmean);
         v->band[b].mm += (m * m - v->band[b].mm) / 128;
         v->band[b].ff += (f * f - v->band[b].ff) / 128;
         v->band[b].mf += (m * f - v->band[b].mf) / 128;

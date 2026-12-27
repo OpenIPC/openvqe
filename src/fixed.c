@@ -58,6 +58,7 @@ struct OpenVqe {
     num env[KMAX], usual[KMAX], follow[KMAX];
     struct { num mic, far; int32_t micmean, farmean, mm, ff, mf; } band[BANDS]; /* Q16, Q8 */
     int32_t open;               /* Q15 */
+    int seen;
     num noise[KMAX], spp[KMAX], clean[KMAX], slow[KMAX], low[KMAX];
     int blocks, known;
     int32_t hc[2][3];           /* Q28 */
@@ -217,6 +218,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
         const int64_t n0 = ((int64_t)1 << 60) / (one + al);
         v->hc[i][0] = (int32_t)(((one + co) / 2 * n0) >> 32); v->hc[i][1] = (int32_t)((co * n0) >> 31); v->hc[i][2] = (int32_t)(((al - one) * n0) >> 32);
     }
+    for (int b = 0; b < BANDS; b++) v->band[b].mm = v->band[b].ff = 4 << 16;
     v->gain = ONE; v->cut = 1 << 30;
     v->target = mul(db(c->agc_target_db), mk(1, 36));
     v->most = sqr(db(c->agc_max_db));
@@ -452,13 +454,16 @@ static void unfound(OpenVqe *v, const cpi *D, const cpi *E) {
         now = add(now, v->env[k]); usual = add(usual, v->usual[k]);
         left = add(left, pw(E[k].r, E[k].i)); may = add(may, mul(v->follow[k], v->env[k])); hiss = add(hiss, v->noise[k]);
     }
-    if (now > mul(K(.01), usual) && now > quiet) for (int b = 0; b < BANDS; b++) {
+    const int hear = now > mul(K(.01), usual) && now > quiet;
+    v->seen += hear && v->seen < 255;
+    const int slow = 31 - __builtin_clz((uint32_t)v->seen + 1);
+    if (hear) for (int b = 0; b < BANDS; b++) {
         num m = 0, f = 0;
         for (int k = B0 + 4 * b; k < B0 + 4 * b + 4; k++) { m = add(m, pw(D[k].r, D[k].i)); f = add(f, v->env[k]); }
         v->band[b].mic = mix(v->band[b].mic, m, K(.3)); v->band[b].far = mix(v->band[b].far, f, K(.3));
         int32_t a = lg(add(v->band[b].mic, tiny)), c = lg(add(v->band[b].far, tiny));
         /* means in Q16 */
-        v->band[b].micmean += a - (v->band[b].micmean >> 8); v->band[b].farmean += c - (v->band[b].farmean >> 8);
+        v->band[b].micmean += (a * 256 - v->band[b].micmean) >> slow; v->band[b].farmean += (c * 256 - v->band[b].farmean) >> slow;
         a -= v->band[b].micmean >> 8; c -= v->band[b].farmean >> 8;
         v->band[b].mm += (a * a - v->band[b].mm) >> 7;
         v->band[b].ff += (c * c - v->band[b].ff) >> 7;
