@@ -32,6 +32,19 @@ talk (4.89) above the untouched recording (3.88). So `mix-ser0` and `mix-ser10`
 lay clean speech over a real recorded echo, 0 and 10 dB above it. The talker
 is known there, and `estoi` and `sisdr` fall when an engine deletes them.
 
+## High-pass and gain control
+
+`hpf` adds hum and handling noise, 15 to 60 Hz and as loud as the speech, and
+compares two bands before and after: `rumble_db`, 20 to 80 Hz, and `speech_db`,
+300 to 1000 Hz.
+
+`agc` puts a talker 25 dB over a steady room at −46, −36, −26 and −16 dBFS, and
+in `shout` goes from −40 to −12. Each clip plays twice and only the second time
+is scored, after the gain has had some ten seconds. `level` is RMS over the
+parts with speech, `room_db` how much closer the pauses came to the speech (the
+pumping one hears), `clipped` the share of samples at full scale in per cent.
+Engines aim for different levels, so compare how much `level` moves.
+
 ## Reading the tables
 
 ± is half the 95% bootstrap interval of the mean over clips. All engines hear

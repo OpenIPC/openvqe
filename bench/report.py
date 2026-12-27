@@ -12,16 +12,16 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCORES, CPU, PAGE = ROOT / 'results/scores.csv', ROOT / 'results/cpu.csv', ROOT / 'docs/results.md'
 KEY = ('engine', 'task', 'cond', 'rate', 'clip')
-VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle')
-SIZES = {'openvqe': '**OpenVQE**, noise and echo', 'speexdsp-fixed': 'SpeexDSP, fixed point, noise and echo', 'speexdsp-float': 'SpeexDSP, float, noise and echo',
+VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle', 'rumble_db', 'speech_db', 'level', 'clipped', 'room_db')
+SIZES = {'openvqe': '**OpenVQE**, all of it', 'speexdsp-fixed': 'SpeexDSP, fixed point, noise and echo', 'speexdsp-float': 'SpeexDSP, float, noise and echo',
          'webrtc': 'WebRTC NS, NSX, AEC and AECM', 'rnnoise01': 'RNNoise 0.1.1', 'gtcrn': 'GTCRN, 16-bit C', 'hisi-noise': 'HiSilicon, noise', 'hisi-echo': 'HiSilicon, echo',
          'axera': 'Axera, whole library', 'goke-talkv2': 'Goke, whole library', 'rockchip-3a': 'Rockchip 3A, whole library'}
 # mean over a condition; one clip may move by more
-TOL = {'ovrl': .03, 'sig': .03, 'bak': .03, 'pesq': .03, 'estoi': .005, 'sisdr': .2, 'delay_ms': 1, 'echo_mos': .1, 'deg_mos': .1, 'erle': .3}
+TOL = {'ovrl': .03, 'sig': .03, 'bak': .03, 'pesq': .03, 'estoi': .005, 'sisdr': .2, 'delay_ms': 1, 'echo_mos': .1, 'deg_mos': .1, 'erle': .3, 'rumble_db': .1, 'speech_db': .05, 'level': .2, 'clipped': .01, 'room_db': .3}
 
 def load():
     if not SCORES.exists(): return {}
-    return {tuple(r[k] for k in KEY): {k: float(r[k]) for k in VAL if r[k]} for r in csv.DictReader(SCORES.open())}
+    return {tuple(r[k] for k in KEY): {k: float(r[k]) for k in VAL if r.get(k)} for r in csv.DictReader(SCORES.open())}
 
 def rows(files):
     for f in files:
@@ -31,7 +31,7 @@ def rows(files):
 def means(s):
     d = collections.defaultdict(list)
     for k, v in s.items(): d[k[:4]].append(v)
-    return {k: {m: float(np.mean([x[m] for x in v])) for m in v[0]} for k, v in d.items()}
+    return {k: {m: float(np.mean([x[m] for x in v if m in x])) for m in dict.fromkeys(m for x in v for m in x)} for k, v in d.items()}
 
 def add(files):
     names = json.load(open(ROOT / 'results/engines.json')); s = load()
@@ -67,11 +67,19 @@ def tables():
         if (e, 'aec', 'st-raw', '16000') in m:
             ec.append(f'| {label(e)} | {g("st-raw", "erle"):.1f} dB | {g("st-aligned", "erle"):.1f} dB | {g("st-raw", "echo_mos"):.2f} | {g("st-aligned", "echo_mos"):.2f} | {g("mix-ser0", "estoi"):.2f} | {g("mix-ser10", "estoi"):.2f} |')
     t['noise'], t['echo'] = ns, ec
+    hp = ['| Engine | 20–80 Hz | 300–1000 Hz |', '|---|---|---|']
+    lv = ['| Engine | −46 | −36 | −26 | −16 | after a shout | room brought up, at −26 | ESTOI, at −26 |', '|---' * 8 + '|']
+    for e in names:
+        if q := m.get((e, 'hpf', 'rumble', '16000')): hp.append(f'| {label(e)} | {q["rumble_db"]:.1f} dB | {q["speech_db"] + 0:.1f} dB |'.replace('-0.0', '0.0'))
+        if (e, 'agc', 'in-26', '16000') in m:
+            q = [m[e, 'agc', c, '16000'] for c in ('in-46', 'in-36', 'in-26', 'in-16', 'shout')]
+            lv.append(f'| {label(e)} | ' + ' | '.join(f'{x["level"]:.1f}' for x in q) + f' | {q[2]["room_db"]:.1f} dB | {q[2]["estoi"]:.2f} |')
+    t['highpass'], t['level'] = hp, lv
     if CPU.exists():
         d = collections.defaultdict(list)
         for r in csv.DictReader(CPU.open()): d[r['task'], r['engine'], r['chip'], r['rate']].append(float(r['cpu_pct']))
         chips = list(dict.fromkeys(k[2] for k in d))
-        for task in ('ns', 'aec'):
+        for task in ('ns', 'aec', 'agc'):
             o = ['| Engine | ' + ' | '.join(chips) + ' |', '|---' * (len(chips) + 1) + '|']
             for e in names:
                 if any(k[0] == task and k[1] == e for k in d):

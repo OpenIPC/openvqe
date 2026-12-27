@@ -18,6 +18,12 @@ to reach, [method.md](method.md) what the scores mean.
   is clearly ahead of plain SpeexDSP. The two neural
   engines score far higher. RNNoise needs 17 to 32 % of a core, **GTCRN, written
   by hand in 16 bits, 6 to 11 %**, with the better scores of the two.
+- **Gain: OpenVQE brings near and distant talkers to one level, as far as its
+  24 dB reach, and brings the room up less than HiSilicon's or
+  SpeexDSP's.** SpeexDSP holds the
+  level as well, HiSilicon's to 0.6 dB. WebRTC's takes a quarter of the CPU, but
+  leaves a distant talker 5 to 14 dB quieter than a near one. In the seconds
+  after a shout OpenVQE is still 3 dB too loud.
 - **No engine tested helped a speech recogniser.** It made the fewest mistakes
   on untouched sound.
 
@@ -93,6 +99,40 @@ talker survives, with the echo as loud as they are, and 10 dB below.
 
 ² With its own noise reduction on, which flatters the echo removed.
 
+## High-pass filter, 16 kHz
+
+Speech with as much hum and handling noise, 15 to 60 Hz, added; 32 held-out
+clips. What a filter at 80 Hz takes off each band:
+
+<!-- highpass -->
+| Engine | 20–80 Hz | 300–1000 Hz |
+|---|---|---|
+| untouched | 0.0 dB | 0.0 dB |
+| **OpenVQE** | -18.0 dB | 0.0 dB |
+| HiSilicon | -11.0 dB | 0.0 dB |
+<!-- /highpass -->
+
+## Gain control, 16 kHz
+
+A talker 25 dB over a steady room, at four levels, on 32 held-out clips. The
+clip plays twice and the second time counts. "After a shout" goes from −40 to
+−12 dBFS between the two. Levels are RMS while talking, dBFS: what matters is
+how alike they are, since engines differ in what they aim for. Room brought up
+is how much closer the background came to the talker. No engine clipped.
+
+<!-- level -->
+| Engine | −46 | −36 | −26 | −16 | after a shout | room brought up, at −26 | ESTOI, at −26 |
+|---|---|---|---|---|---|---|---|
+| untouched | -46.0 | -36.0 | -26.0 | -16.0 | -12.3 | 0.0 dB | 0.97 |
+| **OpenVQE** | -22.0 | -20.3 | -20.3 | -20.2 | -17.3 | 1.2 dB | 0.97 |
+| SpeexDSP, float | -26.7 | -26.7 | -26.6 | -26.6 | -24.5 | 2.0 dB | 0.97 |
+| WebRTC AGC | -29.4 | -20.1 | -15.5 | -15.1 | -13.5 | 1.5 dB | 0.96 |
+| HiSilicon | -22.1 | -16.4 | -16.0 | -15.8 | -14.3 | 4.3 dB | 0.94 |
+<!-- /level -->
+
+A −46 dBFS talker is out of reach of the 24 dB all of them were given:
+OpenVQE's −22 is the most there is.
+
 ## CPU, 16 kHz
 
 Median of three runs on 10 s from the held-out set, as a share of one core.
@@ -103,9 +143,9 @@ Noise reduction:
 <!-- cpu-ns -->
 | Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 |
 |---|---|---|---|---|---|
-| **OpenVQE** | 0.7 % | 1.1 % | 1.0 % | 1.3 % | 1.2 % |
+| **OpenVQE** | 0.7 % | 1.1 % | 1.0 % | 1.3 % | 1.1 % |
 | SpeexDSP, fixed point | 1.1 % | 1.9 % | 2.1 % | 2.1 % | 1.9 % |
-| SpeexDSP, float | 1.7 % | 2.9 % | 2.5 % | 3.3 % | 3.0 % |
+| SpeexDSP, float | 1.7 % | 3.0 % | 2.5 % | 3.3 % | 2.8 % |
 | WebRTC NS, fixed point | 1.3 % | 2.2 % | 2.4 % | 2.4 % | 2.2 % |
 | WebRTC NS, float | 4.2 % | 7.1 % | 9.8 % | 7.8 % | 7.2 % |
 | RNNoise 0.1.1 | 17.3 % | 28.9 % | 29.1 % | 32.2 % | 28.4 % |
@@ -122,9 +162,9 @@ Echo cancellation:
 <!-- cpu-aec -->
 | Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 |
 |---|---|---|---|---|---|
-| **OpenVQE** | 3.2 % | 5.3 % | 4.6 % | 6.0 % | 5.3 % |
+| **OpenVQE** | 3.2 % | 5.4 % | 4.6 % | 6.0 % | 5.0 % |
 | SpeexDSP, fixed point | 5.2 % | 8.5 % | 8.2 % | 9.5 % | 8.4 % |
-| SpeexDSP, float | 5.1 % | 8.4 % | 8.4 % | 9.4 % | 8.2 % |
+| SpeexDSP, float | 4.9 % | 8.5 % | 8.2 % | 9.4 % | 7.9 % |
 | WebRTC AEC | 6.2 % | 10.3 % | 9.3 % | 11.5 % | 10.4 % |
 | WebRTC AECM | 2.1 % | 3.3 % | 3.2 % | 3.7 % | 3.4 % |
 | HiSilicon |  | 7.6 % |  |  |  |
@@ -133,6 +173,17 @@ Echo cancellation:
 | Novatek ² |  |  | 9.8 % |  |  |
 | HiSilicon, for Hi3516AV300 |  |  |  |  | 7.6 % |
 <!-- /cpu-aec -->
+
+Gain control alone:
+
+<!-- cpu-agc -->
+| Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 |
+|---|---|---|---|---|---|
+| **OpenVQE** | 0.8 % | 1.3 % | 1.1 % | 1.4 % | 1.2 % |
+| SpeexDSP, float | 1.8 % | 3.0 % | 2.6 % | 3.4 % | 3.0 % |
+| WebRTC AGC | 0.2 % | 0.3 % | 0.3 % | 0.4 % | 0.3 % |
+| HiSilicon |  | 1.9 % |  |  |  |
+<!-- /cpu-agc -->
 
 GTCRN's row is the hand-written version, [gtcrn.md](gtcrn.md). C generated from
 the same network took 96 % of the Hi3516EV300.
@@ -146,7 +197,7 @@ Vendor libraries count whole, including stages we did not use.
 <!-- size -->
 | What | Code and constants | In a compressed image |
 |---|---|---|
-| **OpenVQE**, noise and echo | 33 KB | 23 KB |
+| **OpenVQE**, all of it | 36 KB | 25 KB |
 | SpeexDSP, fixed point, noise and echo | 85 KB | 72 KB |
 | SpeexDSP, float, noise and echo | 74 KB | 50 KB |
 | WebRTC NS, NSX, AEC and AECM | 166 KB | 119 KB |
@@ -176,10 +227,11 @@ from `results/scores.csv` but not rerun from here.
 | WebRTC NS, float | WebRTC, C cores | x86-64 | defaults |
 | WebRTC AEC | WebRTC, C cores | x86-64 | `aec_level=0`, chosen on `tune` |
 | WebRTC AECM | WebRTC, C cores | x86-64 | defaults |
+| WebRTC AGC | WebRTC, C cores | x86-64 | up to 24 dB of gain |
 | RNNoise 0.1.1 | RNNoise | x86-64 | defaults |
 | GTCRN | GTCRN, ONNX Runtime | x86-64 | defaults |
 | GTCRN, 16-bit C | `engines/gtcrn_net.h`, the same weights | x86-64 | defaults |
-| HiSilicon | `libhive_ANR.so` 2824cc44…, `libhive_AEC.so` b32b6a22… | QEMU | defaults |
+| HiSilicon | `libhive_ANR.so` 2824cc44…, `libhive_AEC.so` b32b6a22…, `libhive_AGC.so` 85b3a1bc…, `libhive_HPF.so` a63db709… | QEMU | gain: target −3, 24 dB, speed 3 |
 | Goke, one stage ¹ | `libvqe_talkv2.so` 084cb450… | QEMU | `pnr` only |
 | XM | `libxmaudio3a.a` 7cf54996… | QEMU | defaults |
 | Axera | `libax_audio_3a.so` 0b4ceae9… | QEMU | defaults |

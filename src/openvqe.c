@@ -8,7 +8,10 @@
  *   gain    one spectral gain takes off steady noise (Gerkmann & Hendriks
  *           2012) and the echo the filter leaves. Its prior SNR is decision-
  *           directed (Ephraim & Malah 1984); noise gets their log-spectral
- *           gain (1985), echo a Wiener gain */
+ *           gain (1985), echo a Wiener gain
+ * with a Butterworth high-pass before them, and after them a slow gain that
+ * learns the talker's level from speech alone and a limiter that sees peaks
+ * 2 ms ahead */
 #include "openvqe.h"
 #include "fft.h"
 #include <math.h>
@@ -19,6 +22,8 @@
 #define FK0 4  /* bins the delay finder looks at: 250 to 2200 Hz */
 #define FK 32
 #define EPS 1e-9f
+#define LMAX (HMAX / 4) /* what the limiter looks ahead */
+#define CEIL .891f       /* its ceiling, -1 dBFS */
 #ifdef OVQ_TUNE /* experiments only */
 #include <stdlib.h>
 #define T(name, def) (getenv(name) ? (float)atof(getenv(name)) : (def))
@@ -52,11 +57,16 @@ struct OpenVqe {
     float noise[KMAX], spp[KMAX], clean[KMAX];
     float slow[KMAX], low[KMAX]; /* the least there was before the echo is known */
     int blocks, known;
+    /* level */
+    float hc[2][3], hs[2][2];   /* high-pass: two biquads */
+    int talk, heard;            /* this block is speech; how many were */
+    float level, gain, target, most;
+    float ahead[LMAX + HMAX], cut;
 };
 
 void openvqe_defaults(OpenVqeConfig *c, int rate) {
     *c = (OpenVqeConfig){.rate = rate, .aec = 1, .aec_tail_ms = 64, .aec_max_delay_ms = 600,
-                         .aec_suppress_db = 40, .ns = 1, .ns_suppress_db = 20};
+                         .aec_suppress_db = 40, .ns = 1, .ns_suppress_db = 20, .hpf_hz = 80, .agc_target_db = -20, .agc_max_db = 24};
 }
 
 static int parts_of(const OpenVqeConfig *c) { return c->aec ? (c->aec_tail_ms + 7) / 8 : 0; }
@@ -65,7 +75,9 @@ static size_t up(size_t n) { return (n + 15) & ~(size_t)15; }
 
 size_t openvqe_size(const OpenVqeConfig *c) {
     if ((c->rate != 8000 && c->rate != 16000) || c->aec_tail_ms < 8 || c->aec_tail_ms > 512 ||
-        c->aec_max_delay_ms < 0 || c->aec_max_delay_ms > 2000) return 0;
+        c->aec_max_delay_ms < 0 || c->aec_max_delay_ms > 2000 ||
+        (c->hpf_hz && (c->hpf_hz < 20 || c->hpf_hz > 500)) || (c->agc && (c->agc_target_db < -40 ||
+        c->agc_target_db > -6 || c->agc_max_db < 0 || c->agc_max_db > 40))) return 0;
     const size_t p = (size_t)parts_of(c), d = (size_t)delays_of(c);
     return up(sizeof(OpenVqe)) + up((d + 2) * HMAX * sizeof(float)) + 2 * up(d * FK * sizeof(cpx)) +
            2 * up(p * KMAX * sizeof(cpx)) + up(p * KMAX * sizeof(float));
@@ -94,6 +106,13 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     v->delay = v->delays ? -1 : 0;
     for (int i = 0; i < v->parts * KMAX; i++) v->P[i] = 1.f;
     for (int k = 0; k < v->k; k++) { v->leak[k] = 1.f; v->spp[k] = .5f; v->clean[k] = 0; }
+    if (c->hpf_hz) for (int i = 0; i < 2; i++) { /* the two halves of an order 4 Butterworth */
+        const double w = 6.283185307179586 * c->hpf_hz / c->rate, a = sin(w) * (i ? .3826834323650898 : .9238795325112867), n0 = 1 / (1 + a);
+        v->hc[i][0] = (float)((1 + cos(w)) / 2 * n0); v->hc[i][1] = (float)(2 * cos(w) * n0); v->hc[i][2] = (float)((a - 1) * n0);
+    }
+    v->gain = v->cut = 1.f;
+    v->target = powf(10.f, (float)c->agc_target_db / 10.f);
+    v->most = powf(10.f, (float)c->agc_max_db / 20.f);
     return v;
 }
 
@@ -288,7 +307,7 @@ static void learn_noise(OpenVqe *v, const float *restrict p, const float *restri
     const float prior = T("PRIOR", 10.f), up = T("NUP", .2f), lowb = T("LOWB", 3.f), part = prior / (1.f + prior);
     const int K = v->k;
     float *restrict noise = v->noise, *restrict spp = v->spp;
-    v->blocks++;
+    v->blocks += v->blocks < 1000; /* only the start matters; an int lasts 199 days */
     /* Until the echo is known, what the microphone hears may be echo and not
      * noise. It is learnt as noise all the same, since there may be no echo;
      * once there is, only the quietest it has been counts, times LOWB, as
@@ -325,6 +344,11 @@ static void suppress(OpenVqe *v, cpx *restrict E, int echo) {
     const float *restrict r = echo ? v->res : none, *restrict noise = v->noise;
     for (int k = 0; k < K; k++) p[k] = E[k].r * E[k].r + E[k].i * E[k].i + EPS;
     learn_noise(v, p, r, echo);
+    if (v->c.agc) { /* speech is what stands 6 dB over noise and echo, 300 to 3400 Hz */
+        float a = 0, b = EPS;
+        for (int k = 5; k < 55; k++) { a += p[k]; b += noise[k] + r[k]; }
+        v->talk = v->blocks >= 16 && a > 4.f * b;
+    }
     for (int k = 0; k < K; k++) {
         const float n = ns * noise[k], bad = n + r[k] + EPS, w = 1.f / bad;
         const float post = p[k] * w, over = post > 1.f ? post - 1.f : 0.f;
@@ -343,11 +367,66 @@ static void suppress(OpenVqe *v, cpx *restrict E, int echo) {
     }
 }
 
+/* --- level --- */
+static void highpass(OpenVqe *v, float *d) {
+    for (int i = 0; i < 2; i++) {
+        const float b = v->hc[i][0], a1 = v->hc[i][1], a2 = v->hc[i][2];
+        float s = v->hs[i][0], t = v->hs[i][1];
+        for (int n = 0; n < v->h; n++) {
+            const float x = d[n], y = b * x + s;
+            s = t - 2.f * b * x + a1 * y;
+            t = b * x + a2 * y;
+            d[n] = y;
+        }
+        /* a filter left alone must not decay into denormals */
+        v->hs[i][0] = fabsf(s) > 1e-12f ? s : 0; v->hs[i][1] = fabsf(t) > 1e-12f ? t : 0;
+    }
+}
+
+static void level(OpenVqe *v, float *o) {
+    const int h = v->h, L = h / 4;
+    float *a = v->ahead, e = 0, need[HMAX + LMAX];
+    for (int i = 0; i < h; i++) e += o[i] * o[i];
+    e /= (float)h;
+    /* the mean power of speech, over some 0.8 s of it */
+    if (v->talk && e > 1e-8f) {
+        v->level += (v->heard ? .01f : 1.f) * (e - v->level);
+        v->heard += v->heard < 1000;
+    }
+    const float was = v->gain;
+    float want = v->heard < 6 ? was : sqrtf(v->target / (v->level + EPS));
+    want = want > v->most ? v->most : want;
+    /* down at 30 dB a second. Up at 10, and only while somebody talks: a
+     * pause must not bring up the room */
+    const float down = .9727f, up = 1.0093f;
+    v->gain = want < was ? (want > was * down ? want : was * down) : !v->talk ? was : want < was * up ? want : was * up;
+    const float step = (v->gain - was) / (float)h;
+    for (int i = 0; i < h; i++) a[L + i] = o[i] * (was + step * (float)(i + 1));
+    /* Gain falls in a line of at most 2 ms to where a peak just fits, and
+     * comes back over some 60 ms. */
+    float g = 1.f;
+    for (int i = L + h - 1; i >= 0; i--) {
+        const float x = fabsf(a[i]), fit = x > CEIL ? CEIL / x : 1.f;
+        g += 1.f / (float)L;
+        need[i] = g = fit < g ? fit : g;
+    }
+    g = v->cut;
+    const float back = 1.f / (.06f * (float)v->c.rate);
+    for (int i = 0; i < h; i++) {
+        g += back * (1.f - g);
+        g = need[i] < g ? need[i] : g;
+        o[i] = a[i] * g;
+    }
+    v->cut = g;
+    memmove(a, a + h, (size_t)L * sizeof *a);
+}
+
 void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_t *out) {
     const int h = v->h, L = v->delays + 2;
     float d[HMAX], e[HMAX], y[HMAX] = {0}, x[HMAX], t[OVQ_NMAX];
     cpx E[KMAX], D[KMAX], Y[KMAX];
     for (int i = 0; i < h; i++) d[i] = (float)near[i] * (1.f / 32768);
+    if (v->c.hpf_hz) highpass(v, d);
     int echo = 0;
     if (v->c.aec) {
         for (int i = 0; i < h; i++) x[i] = far ? (float)far[i] * (1.f / 32768) : 0;
@@ -368,8 +447,12 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
     suppress(v, E, echo);
     fft_inv(&v->fft, E, t);
     for (int i = 0; i < h; i++) {
-        const float s = (v->tail[i] + t[i] * v->win[i]) * 32768.f;
+        e[i] = v->tail[i] + t[i] * v->win[i];
         v->tail[i] = t[h + i] * v->win[h + i];
+    }
+    if (v->c.agc) level(v, e);
+    for (int i = 0; i < h; i++) {
+        const float s = e[i] * 32768.f;
         out[i] = (int16_t)(s > 32767.f ? 32767 : s < -32768.f ? -32768 : (int)lrintf(s));
     }
 }

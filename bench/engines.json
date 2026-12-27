@@ -1,12 +1,13 @@
 {
-  "passthrough":     {"cmd": ["{build}/passthrough"], "ns": [], "aec": []},
-  "openvqe":         {"cmd": ["{build}/openvqe"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"]},
-  "speexdsp-float":  {"cmd": ["{build}/speexdsp-float"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"]},
+  "passthrough":     {"cmd": ["{build}/passthrough"], "ns": [], "aec": [], "hpf": [], "agc": []},
+  "openvqe":         {"cmd": ["{build}/openvqe"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"], "hpf": ["ns=0", "hpf_hz=80"], "agc": ["ns=0", "agc=1"]},
+  "speexdsp-float":  {"cmd": ["{build}/speexdsp-float"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"], "agc": ["ns=0", "agc=1", "agc_max_db=24"]},
   "speexdsp-fixed":  {"cmd": ["{build}/speexdsp-fixed"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"]},
   "webrtc-ns":       {"cmd": ["{build}/webrtc"], "ns": ["ns=float"]},
   "webrtc-nsx":      {"cmd": ["{build}/webrtc"], "ns": ["ns=fixed"]},
   "webrtc-aec":      {"cmd": ["{build}/webrtc"], "aec": ["aec=aec", "aec_level=0", "ns=0"]},
   "webrtc-aecm":     {"cmd": ["{build}/webrtc"], "aec": ["aec=aecm", "ns=0"]},
+  "webrtc-agc":      {"cmd": ["{build}/webrtc"], "agc": ["ns=0", "agc=1", "agc_gain=24"]},
   "rnnoise-0.1":     {"cmd": ["{build}/rnnoise01"], "ns": []},
   "gtcrn":           {"cmd": ["{python}", "{root}/engines/gtcrn.py"], "ns": []},
   "gtcrn-16bit":     {"cmd": ["{build}/gtcrn"], "ns": []}

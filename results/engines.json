@@ -40,6 +40,12 @@
   "what": "WebRTC, C cores",
   "where": "x86-64"
  },
+ "webrtc-agc": {
+  "label": "WebRTC AGC",
+  "what": "WebRTC, C cores",
+  "where": "x86-64",
+  "set": "up to 24 dB of gain"
+ },
  "rnnoise-0.1": {
   "label": "RNNoise 0.1.1",
   "what": "RNNoise",
@@ -57,8 +63,9 @@
  },
  "hisi-ev200": {
   "label": "HiSilicon",
-  "what": "`libhive_ANR.so` 2824cc44…, `libhive_AEC.so` b32b6a22…",
-  "where": "QEMU"
+  "what": "`libhive_ANR.so` 2824cc44…, `libhive_AEC.so` b32b6a22…, `libhive_AGC.so` 85b3a1bc…, `libhive_HPF.so` a63db709…",
+  "where": "QEMU",
+  "set": "gain: target −3, 24 dB, speed 3"
  },
  "goke-pnr": {
   "label": "Goke, one stage ¹",
