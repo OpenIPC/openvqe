@@ -49,7 +49,8 @@ struct OpenVqe {
     float See[KMAX], Syy[KMAX], Sdd[KMAX], leak[KMAX], res[KMAX];
     cpx Sdy[KMAX], Sey[KMAX];
     float noise[KMAX], spp[KMAX], clean[KMAX];
-    int blocks;
+    float slow[KMAX], low[KMAX]; /* the least there was before the echo is known */
+    int blocks, known;
 };
 
 void openvqe_defaults(OpenVqeConfig *c, int rate) {
@@ -154,8 +155,13 @@ static void find_delay(OpenVqe *v, const float *d, const float *x) {
         sum += c;
         if (c > best) { best = c; at = i; }
     }
-    /* unrelated signals leave about FK * a / 2 = 0.125 */
-    if (best > .5f && best > 3.f * sum / (float)D && at == v->cand) v->votes++;
+    /* only blocks in which both sides were heard may vote */
+    const cpx *u = v->u + ((v->uat + at) % D) * FK;
+    if ((u[0].r == 0 && u[0].i == 0) || (m[0].r == 0 && m[0].i == 0)) return;
+    /* unrelated signals leave about FK * a / 2 = 0.125. A tone fits every
+     * delay; in a short search the true one does not stand out from its
+     * neighbours either, and any of them is near enough */
+    if (best > .5f && (D < 16 || best > 3.f * sum / (float)D) && at == v->cand) v->votes++;
     else { v->votes = 0; v->cand = at; }
     /* leave a block of the path ahead of the peak */
     const int want = at > 0 ? at - 1 : 0;
@@ -260,11 +266,23 @@ static void residual(OpenVqe *v, const cpx *D, const cpx *E, const cpx *Y) {
 }
 
 static void suppress(OpenVqe *v, cpx *E, int echo) {
-    const float prior = T("PRIOR", 31.6f), dd = T("DD", .96f), nup = T("NUP", .2f), bias = T("NBIAS", 1.f); /* 15 dB: the speech expected where there is any */
+    const float prior = T("PRIOR", 31.6f), dd = T("DD", .96f), nup = T("NUP", .2f), bias = T("NBIAS", 1.f), lowb = T("LOWB", 3.f); /* 15 dB: the speech expected where there is any */
     v->blocks++;
+    /* Until the echo is known, what the microphone hears may be echo and not
+     * noise. It is learnt as noise all the same, since there may be no echo;
+     * once there is, only the quietest it has been counts, times LOWB, as
+     * the least of a varying power lies below its mean. */
+    const int learnt = echo && !v->known;
+    v->known |= echo && v->blocks >= 16;
     for (int k = 0; k < v->k; k++) {
         const float p = pw(E[k]) + EPS;
         const float r = echo ? v->res[k] : 0;
+        if (v->c.aec && (!v->known || learnt)) {
+            v->slow[k] += (v->blocks < 4 ? 1.f / (float)v->blocks : .2f) * (p - v->slow[k]);
+            if (v->blocks == 4 || (v->blocks > 4 && v->slow[k] < v->low[k])) v->low[k] = v->slow[k];
+            const float quiet = lowb * v->low[k];
+            if (v->known && quiet < v->noise[k]) v->noise[k] = quiet;
+        }
         if (v->blocks < 16) v->noise[k] += (p - v->noise[k]) / (float)v->blocks;
         else if (r < .5f * v->noise[k]) {
             const float g = p / (v->noise[k] + EPS), z = g * (prior / (1.f + prior));

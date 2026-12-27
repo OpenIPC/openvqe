@@ -240,5 +240,60 @@
    "ns=1",
    "ns_db=25"
   ]
+ },
+ "aec LOWB=1": {
+  "cmd": [
+   "env",
+   "LOWB=1",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec LOWB=2": {
+  "cmd": [
+   "env",
+   "LOWB=2",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec LOWB=5": {
+  "cmd": [
+   "env",
+   "LOWB=5",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec LOWB=8": {
+  "cmd": [
+   "env",
+   "LOWB=8",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec LOWB=1e12": {
+  "cmd": [
+   "env",
+   "LOWB=1e12",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
  }
 }

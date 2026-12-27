@@ -13,8 +13,11 @@ static void *ovq_create(int rate, const OvqConfig *c, int *frame) {
     k.ns = ovq_int(c, "ns", 1);
     k.ns_suppress_db = ovq_int(c, "ns_db", k.ns_suppress_db);
     const size_t n = openvqe_size(&k);
-    OpenVqe *v = n ? openvqe_init(malloc(n), &k) : NULL;
-    if (v) *frame = openvqe_frame(v);
+    if (!n) return NULL; /* reported as a rate or setting it cannot run */
+    void *mem = malloc(n);
+    if (!mem) { fprintf(stderr, "openvqe: no memory for %zu bytes\n", n); exit(1); }
+    OpenVqe *v = openvqe_init(mem, &k);
+    *frame = openvqe_frame(v);
     return v;
 }
 static int ovq_process(void *st, const int16_t *near, const int16_t *far, int16_t *out) {
