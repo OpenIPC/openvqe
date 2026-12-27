@@ -39,7 +39,7 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not shown: 1.6 points above it at 5 dB, 0.3 below at −5 dB, both within the error of 32 clips |
 | C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.1 against 1.8 % |
 | C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | met: 4.5 against 7.6 % |
-| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 28 KB with gain control, against 51 KB |
+| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 29 KB with gain control, against 51 KB |
 | R1 | Silence, full scale and a missing reference do no harm | `ctest -R engine` | met |
 | R2 | Builds and passes on x86-64, Cortex-A7, ARM926 and MIPS | CI | met |
 | P1 | A clean clone gives the published scores | `reproduce.sh`, in CI | met |
@@ -52,8 +52,9 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | F6 | Its scores not worse than the reference's, as in E1, E2 and N1 | `reproduce.sh openvqe-fixed` | met |
 | C4 | Its CPU not above SpeexDSP's in fixed point | `bench/cpu.py`, on a Hi3516CV300's ARM926 | met: 4.8 against 5.3 % for noise, 21.4 against 23.9 % for echo |
 | F4 | 48 kHz | | not written, not measured for any engine |
-| E8 | Echo removed in the first 2 s, 2 to 4 and 4 to 8 s not less than the reference's | `reproduce.sh openvqe` | met: 5.3, 14.4 and 17.6 dB against 6.2, 6.0 and 6.2; the first is inside the error. WebRTC AEC and TalkVQE V2 are 3 dB better there, SigmaStar 8 |
-| E9 | A clock 200 ppm off costs at most 2 dB of the echo removed, and the talker's ESTOI is not worse than the reference's | the same | met: 1.3 dB at the most, 1.6 in fixed point |
+| E8 | Echo removed in the first 2 s, 2 to 4 and 4 to 8 s not less than the reference's | `reproduce.sh openvqe` | met: 10.0, 16.5 and 17.6 dB against 6.2, 6.0 and 6.2. SigmaStar is 2.8 dB better in the first 2 s |
+| E10 | Where the microphone does not hear the speaker, a talker passes untouched after a second of it | `ctest -R unheard` | met |
+| E9 | A clock 200 ppm off costs at most 2 dB of the echo removed, and the talker's ESTOI is not worse than the reference's | the same | met: 1.5 dB at the most, 1.8 in fixed point |
 | M1 | Scores for the whole chain at once | | not written |
 
 ## How a change is judged
@@ -86,6 +87,13 @@ engine's speed and target were chosen on `dev` too, the best of six.
 Following a drifting clock (`FORGET`, 0.0002 to 0.008) was chosen on `dev`: 2 to 3 dB
 more removed at 200 ppm, 0.3 more of echo rating without drift (0.1 on `test`), and no loss of the talker's
 ESTOI beyond 0.005. 0.015 removed a little more and cost a little more of the talker.
+
+Starting on a guessed delay was chosen on `dev`, with how hard to push in the first second (`EARLY`): ten times harder whatever
+the filter found removed 3 dB more there and took 0.016 of ESTOI off a talker 10 dB above the echo; going by how well the
+filter's estimate fits, 1.5 dB for 0.006.
+
+Until December 2026 the fixed-point build dropped one bin, at a quarter of the sample rate: -(-32768) does
+not fit in 16 bits. All its scores were taken again after the fix.
 
 The fixed-point engine was held against the floating-point one on `dev` until no
 score differed beyond the error, then scored on `test` once.

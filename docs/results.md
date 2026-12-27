@@ -15,8 +15,8 @@ to reach, [method.md](method.md) what the scores mean.
 - **It is not the best at everything.** With the delay known and noise reduction on
   in all three, TalkVQE V2 and Rockchip remove 2 dB more on average, inside the
   error of 16 clips ([more below](#echo-and-noise-together)), and WebRTC AEC has a
-  slightly better echo rating. In its first two seconds OpenVQE removes 5 dB, less
-  than [several others](#the-first-seconds-and-clocks-that-drift). SigmaStar and
+  slightly better echo rating. In the first two seconds SigmaStar removes
+  [3 dB more](#the-first-seconds-and-clocks-that-drift). SigmaStar and
   Rockchip rate better for other damage when both ends talk (`deg_mos`).
 - **Noise: OpenVQE keeps talkers a little clearer than the Hi3516EV200's
   engine at every level** (0.005 to 0.013 of ESTOI, small but beyond the error), with a
@@ -98,13 +98,13 @@ talker survives, with the echo as loud as they are, and 10 dB below.
 | Engine | removed, raw | removed, aligned | echo rating, raw | aligned | talker ESTOI, 0 dB | 10 dB |
 |---|---|---|---|---|---|---|
 | untouched | 0.0 dB | 0.0 dB | 1.88 | 1.88 | 0.60 | 0.81 |
-| **OpenVQE** | 20.6 dB | 20.9 dB | 4.28 | 4.26 | 0.67 | 0.87 |
-| **OpenVQE**, fixed point | 20.7 dB | 20.9 dB | 4.28 | 4.29 | 0.66 | 0.87 |
+| **OpenVQE** | 20.8 dB | 20.9 dB | 4.29 | 4.27 | 0.67 | 0.87 |
+| **OpenVQE**, fixed point | 21.0 dB | 21.2 dB | 4.29 | 4.30 | 0.67 | 0.87 |
 | SpeexDSP, fixed point | 3.2 dB | 3.9 dB | 3.49 | 3.94 | 0.64 | 0.85 |
 | SpeexDSP, float | 4.3 dB | 6.0 dB | 3.00 | 3.32 | 0.67 | 0.86 |
 | WebRTC AEC | 6.7 dB | 14.0 dB | 3.36 | 4.41 | 0.59 | 0.79 |
 | WebRTC AECM | 15.0 dB | 15.1 dB | 4.26 | 4.28 | 0.38 | 0.59 |
-| **OpenVQE** ² | 23.2 dB | 23.3 dB | 4.13 | 4.09 | 0.67 | 0.87 |
+| **OpenVQE** ² | 23.2 dB | 23.2 dB | 4.10 | 4.07 | 0.67 | 0.87 |
 | SpeexDSP, float ² | 9.0 dB | 12.4 dB | 2.74 | 3.14 | 0.70 | 0.86 |
 | WebRTC AEC and NS, float ² | 8.5 dB | 16.7 dB | 2.97 | 3.91 | 0.57 | 0.78 |
 | HiSilicon Hi3516EV200 | 2.9 dB | 7.6 dB | 2.97 | 3.76 | 0.61 | 0.81 |
@@ -129,11 +129,11 @@ most, clip by clip:
 
 | OpenVQE ² less the other | Rockchip 3A | TalkVQE V2 with `nr` |
 |---|---|---|
-| Removed, delay not known | **+22.2 dB** (+10.9 to +33.3) | +6.1 dB (−3.1 to +17.0) |
-| Removed, delay known | −2.2 dB (−11.5 to +5.1) | −2.2 dB (−7.7 to +3.4) |
-| Echo rating, delay not known | **+2.02** (+1.37 to +2.56) | **+1.11** (+0.56 to +1.71) |
-| Echo rating, delay known | +0.18 (−0.19 to +0.61) | **+0.40** (+0.06 to +0.74) |
-| Both talk: other damage, delay known | −0.19 (−0.41 to 0.00) | −0.10 (−0.40 to +0.15) |
+| Removed, delay not known | **+22.2 dB** (+10.8 to +33.3) | +6.1 dB (−3.1 to +17.0) |
+| Removed, delay known | −2.3 dB (−11.6 to +5.1) | −2.3 dB (−7.9 to +3.3) |
+| Echo rating, delay not known | **+1.99** (+1.35 to +2.52) | **+1.08** (+0.55 to +1.66) |
+| Echo rating, delay known | +0.16 (−0.20 to +0.56) | **+0.37** (+0.04 to +0.71) |
+| Both talk: other damage, delay known | −0.18 (−0.40 to +0.02) | −0.09 (−0.39 to +0.17) |
 | Talker ESTOI, 0 dB | **+0.12** (+0.09 to +0.14) | **+0.09** (+0.07 to +0.12) |
 
 In brackets the 95 % interval; bold where it leaves out zero.
@@ -160,13 +160,13 @@ and 4 s of the talker alone.
 | Engine | removed, 0–2 s | 2–4 s | 4–8 s | 4–8 s, delay unknown | talker from the start, 0 dB | 10 dB | after turns |
 |---|---|---|---|---|---|---|---|
 | untouched | 0.0 dB | 0.0 dB | 0.0 dB | 0.0 dB | 0.59, -0.0 dB | 0.80, 0.0 dB | 0.61, -0.0 dB |
-| **OpenVQE** | 5.3 dB | 14.4 dB | 17.6 dB | 19.5 dB | 0.63, -1.1 dB | 0.83, -0.3 dB | 0.70, -1.6 dB |
-| **OpenVQE**, fixed point | 5.7 dB | 14.7 dB | 17.3 dB | 19.1 dB | 0.63, -1.2 dB | 0.83, -0.3 dB | 0.70, -1.5 dB |
+| **OpenVQE** | 10.0 dB | 16.5 dB | 17.6 dB | 19.6 dB | 0.63, -1.5 dB | 0.81, -0.6 dB | 0.70, -1.6 dB |
+| **OpenVQE**, fixed point | 9.9 dB | 16.0 dB | 17.5 dB | 19.5 dB | 0.63, -1.5 dB | 0.81, -0.6 dB | 0.70, -1.6 dB |
 | SpeexDSP, fixed point | 2.8 dB | 4.6 dB | 4.9 dB | 3.8 dB | 0.62, -0.5 dB | 0.81, -0.5 dB | 0.66, -0.6 dB |
 | SpeexDSP, float | 3.1 dB | 5.1 dB | 6.6 dB | 4.7 dB | 0.65, -0.5 dB | 0.83, -0.5 dB | 0.70, -0.5 dB |
 | WebRTC AEC | 8.3 dB | 14.0 dB | 13.9 dB | 7.7 dB | 0.62, -2.5 dB | 0.82, -1.4 dB | 0.61, -4.1 dB |
 | WebRTC AECM | 13.5 dB | 16.9 dB | 14.6 dB | 13.9 dB | 0.30, -9.2 dB | 0.41, -7.3 dB | 0.38, -8.4 dB |
-| **OpenVQE** ² | 7.7 dB | 18.8 dB | 21.8 dB | 23.0 dB | 0.62, -2.3 dB | 0.81, -1.0 dB | 0.69, -1.6 dB |
+| **OpenVQE** ² | 15.2 dB | 21.2 dB | 21.9 dB | 23.2 dB | 0.61, -2.8 dB | 0.79, -1.3 dB | 0.69, -1.6 dB |
 | SpeexDSP, float ² | 4.6 dB | 10.6 dB | 13.9 dB | 10.4 dB | 0.66, -1.3 dB | 0.82, -1.1 dB | 0.73, -1.4 dB |
 | WebRTC AEC and NS, float ² | 13.2 dB | 19.5 dB | 17.3 dB | 10.0 dB | 0.59, -5.0 dB | 0.77, -3.1 dB | 0.60, -4.2 dB |
 | HiSilicon Hi3516EV200 | 6.2 dB | 6.0 dB | 6.2 dB | 2.7 dB | 0.59, -1.1 dB | 0.78, -0.7 dB | 0.65, -1.1 dB |
@@ -188,13 +188,13 @@ crystals can be:
 | Engine | removed, no drift | +200 ppm | −200 ppm | talker, no drift | +200 ppm | −200 ppm |
 |---|---|---|---|---|---|---|
 | untouched | 0.0 dB | 0.0 dB | 0.0 dB | 0.82 | 0.82 | 0.82 |
-| **OpenVQE** | 13.9 dB | 12.5 dB | 12.9 dB | 0.87 | 0.84 | 0.84 |
-| **OpenVQE**, fixed point | 14.0 dB | 12.4 dB | 13.0 dB | 0.87 | 0.83 | 0.84 |
+| **OpenVQE** | 13.9 dB | 12.4 dB | 12.8 dB | 0.88 | 0.84 | 0.84 |
+| **OpenVQE**, fixed point | 14.1 dB | 12.3 dB | 12.9 dB | 0.87 | 0.83 | 0.84 |
 | SpeexDSP, fixed point | 4.1 dB | 0.5 dB | 0.4 dB | 0.87 | 0.78 | 0.79 |
 | SpeexDSP, float | 4.9 dB | 1.7 dB | 1.7 dB | 0.88 | 0.82 | 0.82 |
 | WebRTC AEC | 12.3 dB | 10.6 dB | 11.8 dB | 0.80 | 0.78 | 0.78 |
 | WebRTC AECM | 12.9 dB | 13.0 dB | 12.7 dB | 0.59 | 0.61 | 0.61 |
-| **OpenVQE** ² | 16.4 dB | 14.7 dB | 15.4 dB | 0.87 | 0.83 | 0.84 |
+| **OpenVQE** ² | 16.4 dB | 14.6 dB | 15.3 dB | 0.88 | 0.83 | 0.84 |
 | SpeexDSP, float ² | 11.6 dB | 8.0 dB | 7.2 dB | 0.89 | 0.83 | 0.83 |
 | WebRTC AEC and NS, float ² | 15.4 dB | 13.0 dB | 14.9 dB | 0.79 | 0.77 | 0.77 |
 | HiSilicon Hi3516EV200 | 9.7 dB | 7.1 dB | 7.5 dB | 0.83 | 0.82 | 0.82 |
@@ -211,19 +211,28 @@ crystals can be:
 
 Clip by clip, against the 95 % interval:
 
-- **The first two seconds are OpenVQE's weak point.** It removes 5.3 dB. WebRTC AEC
-  and TalkVQE V2 remove 3 dB more, SigmaStar 8, and with noise reduction on in both,
-  TalkVQE V2 14. OpenVQE is level with the first two from the third second, and
-  with the others from the fifth.
-- **A talker from the first word** comes through as clear as with SpeexDSP, and
-  clearer than with any HiSilicon engine and Rockchip's. The engines that remove
-  most in those seconds take 5 to 10 dB off the talker: AECM, XM, Axera and
-  TalkVQE V2 with noise reduction.
-- **Drift costs every linear canceller something.** OpenVQE loses 1.0 to 1.4 dB,
+- **In the first two seconds OpenVQE removes 10.0 dB**, 1.7 more than WebRTC AEC and
+  1.2 more than TalkVQE V2 (the last inside the error). SigmaStar removes 2.8 dB
+  more, and with noise reduction on in both TalkVQE V2 removes 6.6 more. From the
+  fifth second OpenVQE is level with both.
+- **A talker from the first word** comes through clearer than with the Hi3516EV200's
+  engine and Rockchip's, and a little less clear than with SpeexDSP (0.02 of ESTOI),
+  which removes a third as much. The engines that remove most in those seconds take
+  5 to 10 dB off the talker: AECM, XM, Axera and TalkVQE V2 with noise reduction.
+- **Drift costs every linear canceller something.** OpenVQE loses 1.1 to 1.5 dB,
   after its filter was made to follow faster; SpeexDSP two thirds or more of what it
   removed. The talker is less clear as well, 0.84 against 0.87 of ESTOI. TalkVQE V2 loses 2.4 to 3.6 dB, and 5 to 7 with noise reduction, which ends
   its lead over OpenVQE. **Rockchip's stops cancelling: 15.4 dB without drift, 0.6
   with it.** It also raises everything by 3 dB, which counts against what it removed.
+
+OpenVQE used to remove 5.3 dB in the first two seconds: it did nothing until it was sure of the
+echo's delay. Now it takes the delay to be short from the first block, moves the filter
+once the search is sure, and gives up after a second of the speaker if it is not. For that
+second it also pushes down harder what looks like the filter's estimate. The price
+is 0.02 of ESTOI for a talker 10 dB above the echo in those seconds, and 0.03 of the
+damage rating where the microphone never hears the speaker. The giving up was added after a
+first run on `test` had shown that second loss; how long to wait was chosen on cases made
+from `dev`.
 
 These cases have been run on `test` three times, for faults in the cases and not
 in an engine: first the recordings' own delay was left in, which
@@ -263,7 +272,7 @@ up to 3 % of samples after a shout: its limiter is a separate stage, off here.
 |---|---|---|---|---|---|---|---|
 | untouched | -46.0 | -36.0 | -26.0 | -16.0 | -12.3 | 0.0 dB | 0.97 |
 | **OpenVQE** | -22.0 | -20.3 | -20.3 | -20.2 | -17.3 | 1.2 dB | 0.97 |
-| **OpenVQE**, fixed point | -22.0 | -20.2 | -20.2 | -20.2 | -17.2 | 1.1 dB | 0.97 |
+| **OpenVQE**, fixed point | -22.0 | -20.2 | -20.2 | -20.2 | -17.2 | 1.2 dB | 0.97 |
 | SpeexDSP, float | -26.7 | -26.7 | -26.6 | -26.6 | -24.5 | 2.0 dB | 0.97 |
 | WebRTC AGC | -29.4 | -20.1 | -15.5 | -15.1 | -13.5 | 1.5 dB | 0.96 |
 | HiSilicon Hi3516EV200 | -22.1 | -16.4 | -16.0 | -15.8 | -14.3 | 4.3 dB | 0.94 |
@@ -386,7 +395,7 @@ Vendor libraries count whole, including stages we did not use.
 <!-- size -->
 | What | Code and constants | In a compressed image |
 |---|---|---|
-| **OpenVQE**, all of it | 40 KB | 28 KB |
+| **OpenVQE**, all of it | 42 KB | 29 KB |
 | SpeexDSP, fixed point, noise and echo | 85 KB | 72 KB |
 | SpeexDSP, float, noise and echo | 74 KB | 50 KB |
 | WebRTC NS, NSX, AEC and AECM | 166 KB | 119 KB |
@@ -397,7 +406,7 @@ Vendor libraries count whole, including stages we did not use.
 | Goke, whole library | 187 KB | 90 KB |
 | Rockchip 3A, whole library | 66 KB | 30 KB |
 | GTCRN, 16-bit C | 130 KB | 110 KB |
-| **OpenVQE**, fixed point, all of it | 42 KB | 30 KB |
+| **OpenVQE**, fixed point, all of it | 44 KB | 31 KB |
 | HiSilicon Hi3516CV610 TalkVQE V2, whole library | 305 KB | 159 KB |
 <!-- /size -->
 

@@ -64,6 +64,7 @@ struct OpenVqe {
     float noise[KMAX], spp[KMAX], clean[KMAX];
     float slow[KMAX], low[KMAX]; /* the least there was before the echo is known */
     int blocks, known;
+    int found, tried;          /* the delay is the search's, not a guess; blocks spent on the guess */
     /* level */
     float hc[2][3], hs[2][2];   /* high-pass: two biquads */
     int talk, heard;            /* this block is speech; how many were */
@@ -110,7 +111,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     for (int i = 0; i < 2 * v->h; i++) v->win[i] = sinf(3.14159265f * ((float)i + .5f) / (float)(2 * v->h));
     v->gn2 = powf(10.f, -(float)(c->ns ? c->ns_suppress_db : 0) / 10.f);
     v->ge2 = powf(10.f, -(float)c->aec_suppress_db / 10.f);
-    v->delay = v->delays ? -1 : 0;
+    v->found = !v->delays;     /* until then the echo is taken to be a short one */
     for (int i = 0; i < v->parts * KMAX; i++) v->P[i] = 1.f;
     for (int k = 0; k < v->k; k++) { v->leak[k] = 1.f; v->follow[k] = 1e-3f; v->spp[k] = .5f; v->clean[k] = 0; }
     if (c->hpf_hz) for (int i = 0; i < 2; i++) { /* the two halves of an order 4 Butterworth */
@@ -126,7 +127,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
 }
 
 int openvqe_frame(const OpenVqe *v) { return v->h; }
-int openvqe_delay_ms(const OpenVqe *v) { return v->delay < 0 ? -1 : v->delay * 8; }
+int openvqe_delay_ms(const OpenVqe *v) { return v->found ? v->delay * 8 : -1; }
 
 static float pw(cpx a) { return a.r * a.r + a.i * a.i; }
 
@@ -147,8 +148,12 @@ static void phases(const OpenVqe *v, const float *buf, cpx *o, float gate) {
 static void move_filter(OpenVqe *v, int by) {
     /* the speaker signal now arrives `by` blocks later, so the path is shorter */
     const int M = v->parts;
-    if (v->delay < 0 || by >= M || -by >= M) {
+    if (by >= M || -by >= M) {
         memset(v->W, 0, (size_t)(M * KMAX) * sizeof *v->W);
+        if (!v->found) { /* nor does the likeness hold, heard at a wrong delay */
+            for (int b = 0; b < BANDS; b++) { v->band[b].mm = v->band[b].ff = 4.f; v->band[b].mf = 0; }
+            v->seen = 0;
+        }
     } else if (by > 0) {
         memmove(v->W, v->W + by * KMAX, (size_t)((M - by) * KMAX) * sizeof *v->W);
         memset(v->W + (M - by) * KMAX, 0, (size_t)(by * KMAX) * sizeof *v->W);
@@ -168,7 +173,7 @@ static void find_delay(OpenVqe *v, const float *d, const float *x) {
     phases(v, v->farw, v->u + v->uat * FK, 1e-6f);
     /* a path that is known needs a look less often */
     v->tick++;
-    if (v->tick % (v->delay < 0 ? 2 : 4)) return;
+    if (v->tick % (v->found ? 4 : 2)) return;
     phases(v, v->micw, m, 1e-9f);
     float best = 0, sum = 0;
     int at = 0;
@@ -197,9 +202,14 @@ static void find_delay(OpenVqe *v, const float *d, const float *x) {
     else { v->votes = 0; v->cand = at; }
     /* leave a block of the path ahead of the peak */
     const int want = at > 0 ? at - 1 : 0;
-    if (v->votes >= (v->delay < 0 ? 6 : 4) && (v->delay < 0 || want < v->delay || want > v->delay + 2)) {
-        move_filter(v, want - v->delay);
-        v->delay = want;
+    if (v->votes >= (v->found ? 4 : 6)) {
+        const int same = want >= v->delay && want <= v->delay + 2;
+        if (!same || !v->found) { /* the first time also to learn as fast as at the start */
+            const int by = same ? 0 : want - v->delay;
+            move_filter(v, by);
+            v->delay += by;
+        }
+        v->found = 1;
         v->votes = 0;
     }
 }
@@ -283,8 +293,10 @@ static void residual(OpenVqe *v, const cpx *D, const cpx *E, const cpx *Y) {
         num += pw(v->Sdy[k]) / (v->Sdd[k] + EPS); den += v->Syy[k];
     }
     const float broad = num / (den + EPS), b2 = broad * broad;
-    /* the surer it is that only echo is there, the harder it is pushed down */
-    const float over = T("BASE", 1.f) + T("OVER", 10.f) * b2 * b2, decay = T("DECAY", .6f);
+    /* The surer it is that only echo is there, the harder it is pushed down. In
+     * the first second the filter has found little of it, so there less will do. */
+    const float early = v->seen < 125 ? T("EARLY", 20.f) * b2 : 0.f;
+    const float over = T("BASE", 1.f) + early + T("OVER", 10.f) * b2 * b2, decay = T("DECAY", .6f);
     for (int k = 0; k < v->k; k++) {
         const float c = pw(v->Sdy[k]) / (v->Sdd[k] * v->Syy[k] + EPS);
         const float r = (v->See[k] + EPS) / (v->Syy[k] + EPS);
@@ -310,6 +322,7 @@ static void unfound(OpenVqe *v, const cpx *D, const cpx *E) {
     }
     const int hear = now > .01f * usual && now > 1e-5f;
     v->seen += hear && v->seen < 255;
+    v->tried += hear && !v->found;
     const float slow = 1.f / (float)(1 << (31 - __builtin_clz((unsigned)v->seen + 1)));
     if (hear) for (int b = 0; b < bands; b++) {
         float m = 0, f = 0;
@@ -404,7 +417,7 @@ static void suppress(OpenVqe *v, cpx *restrict E, int echo) {
     float p[KMAX], none[KMAX] = {0}, *restrict clean = v->clean;
     const float *restrict r = echo ? v->res : none, *restrict noise = v->noise;
     for (int k = 0; k < K; k++) p[k] = E[k].r * E[k].r + E[k].i * E[k].i + EPS;
-    learn_noise(v, p, r, echo);
+    learn_noise(v, p, r, echo && v->found);
     if (v->c.agc) { /* speech is what stands 6 dB over noise and echo, 300 to 3400 Hz */
         float a = 0, b = EPS;
         for (int k = 5; k < 55; k++) { a += p[k]; b += noise[k] + r[k]; }
@@ -494,10 +507,10 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
         v->farat = (v->farat + 1) % L;
         memcpy(v->far + v->farat * HMAX, x, (size_t)h * sizeof(float));
         if (v->delays) find_delay(v, d, x);
-        if (v->delay >= 0) {
-            cancel(v, d, v->far + ((v->farat + L - v->delay) % L) * HMAX, e, y);
-            echo = 1;
-        }
+        /* A second of the speaker that has not borne out the guess ends it: the
+         * microphone may not hear the speaker, and a talker is best left alone. */
+        echo = v->found || v->tried < 125;
+        if (echo) cancel(v, d, v->far + ((v->farat + L - v->delay) % L) * HMAX, e, y);
     }
     if (!echo) memcpy(e, d, (size_t)h * sizeof(float));
     window(v, v->ebuf, e, E);
