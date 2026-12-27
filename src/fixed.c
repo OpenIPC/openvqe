@@ -59,7 +59,7 @@ struct OpenVqe {
     int32_t open;               /* Q15 */
     int seen;
     num noise[KMAX], spp[KMAX], clean[KMAX], slow[KMAX], low[KMAX];
-    int blocks, known;
+    int blocks, known, found;
     int32_t hc[2][3];           /* Q28 */
     int64_t hs[2][2];
     int talk, heard;
@@ -208,7 +208,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     for (int i = 0; i < 2 * v->h; i++) v->win[i] = q15(sine((uint32_t)(2 * i + 1) * (turn / 8)));
     v->gn2 = db(c->ns ? -c->ns_suppress_db : 0);
     v->ge2 = db(-c->aec_suppress_db);
-    v->delay = v->delays ? -1 : 0;
+    v->found = !v->delays;
     for (int i = 0; i < v->parts * KMAX; i++) v->P[i] = ONE;
     for (int k = 0; k < v->k; k++) { v->leak[k] = ONE; v->spp[k] = K(.5); v->follow[k] = K(.001); }
     if (c->hpf_hz) for (int i = 0; i < 2; i++) {
@@ -224,7 +224,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     return v;
 }
 int openvqe_frame(const OpenVqe *v) { return v->h; }
-int openvqe_delay_ms(const OpenVqe *v) { return v->delay < 0 ? -1 : v->delay * 8; }
+int openvqe_delay_ms(const OpenVqe *v) { return v->found ? v->delay * 8 : -1; }
 
 /* --- delay --- */
 static void phases(const OpenVqe *v, const int32_t *buf, int16_t *o, int gate) {
@@ -251,8 +251,12 @@ static void phases(const OpenVqe *v, const int32_t *buf, int16_t *o, int gate) {
 
 static void move_filter(OpenVqe *v, int by) {
     const int M = v->parts;
-    if (v->delay < 0 || by >= M || -by >= M) {
+    if (by >= M || -by >= M) {
         memset(v->W, 0, (size_t)(M * KMAX) * sizeof *v->W);
+        if (!v->found) {
+            for (int b = 0; b < BANDS; b++) { v->band[b].mm = v->band[b].ff = 4 << 16; v->band[b].mf = 0; }
+            v->seen = 0;
+        }
     } else if (by > 0) {
         memmove(v->W, v->W + by * KMAX, (size_t)((M - by) * KMAX) * sizeof *v->W);
         memset(v->W + (M - by) * KMAX, 0, (size_t)(by * KMAX) * sizeof *v->W);
@@ -274,7 +278,7 @@ static void find_delay(OpenVqe *v, const int32_t *d, const int32_t *x) {
     v->uat = (v->uat + D - 1) % D;
     phases(v, v->farw, v->u + v->uat * 2 * FK, 68719);
     v->tick++;
-    if (v->tick % (v->delay < 0 ? 2 : 4)) return;
+    if (v->tick % (v->found ? 4 : 2)) return;
     phases(v, v->micw, m, 69);
     uint32_t best = 0;
     uint64_t sum = 0;
@@ -300,9 +304,14 @@ static void find_delay(OpenVqe *v, const int32_t *d, const int32_t *x) {
     if (best > 1u << 25 && (D < 16 || (uint64_t)best * (uint32_t)D > 3 * sum) && at == v->cand) v->votes++;
     else { v->votes = 0; v->cand = at; }
     const int want = at > 0 ? at - 1 : 0;
-    if (v->votes >= (v->delay < 0 ? 6 : 4) && (v->delay < 0 || want < v->delay || want > v->delay + 2)) {
-        move_filter(v, want - v->delay);
-        v->delay = want;
+    if (v->votes >= (v->found ? 4 : 6)) {
+        const int same = want >= v->delay && want <= v->delay + 2;
+        if (!same || !v->found) {
+            const int by = same ? 0 : want - v->delay;
+            move_filter(v, by);
+            v->delay += by;
+        }
+        v->found = 1;
         v->votes = 0;
     }
 }
@@ -433,7 +442,8 @@ static void residual(OpenVqe *v, const cpi *D, const cpi *E, const cpi *Y) {
         coh[k] = dvd(coh[k], add(v->Sdd[k], EPS));
         up = add(up, coh[k]); den = add(den, v->Syy[k]);
     }
-    const num broad = dvd(up, add(den, EPS)), b2 = mul(broad, broad), over = add(ONE, mul(K(10.), mul(b2, b2)));
+    const num broad = dvd(up, add(den, EPS)), b2 = mul(broad, broad);
+    const num early = v->seen < 125 ? mul(K(20.), b2) : 0, over = add(add(ONE, early), mul(K(10.), mul(b2, b2)));
     for (int k = 0; k < N; k++) {
         const num yy = add(v->Syy[k], EPS), c = dvd(coh[k], yy), r = dvd(add(v->See[k], EPS), yy);
         v->leak[k] = mix(v->leak[k], least(r, K(4.)), least(mul(mul(K(.1), b2), mul(c, c)), ONE));
@@ -532,7 +542,7 @@ static void suppress(OpenVqe *v, cpi *E, int echo) {
     num p[KMAX], none[KMAX] = {0};
     const num *r = echo ? v->res : none, *noise = v->noise, low = v->c.ns || echo ? 0 : ONE;
     for (int k = 0; k < N; k++) p[k] = add(pw(E[k].r, E[k].i), EPS);
-    learn_noise(v, p, r, echo);
+    learn_noise(v, p, r, echo && v->found);
     if (v->c.agc) {
         num a = 0, b = EPS;
         for (int k = 5; k < 55; k++) { a = add(a, p[k]); b = add(b, add(noise[k], r[k])); }
@@ -611,25 +621,20 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
     cpi E[KMAX], D[KMAX], Y[KMAX];
     for (int i = 0; i < h; i++) d[i] = near[i] * 64;
     if (v->c.hpf_hz) highpass(v, d);
-    int echo = 0;
     if (v->c.aec) {
         for (int i = 0; i < h; i++) x[i] = far ? far[i] * 64 : 0;
         v->farat = (v->farat + 1) % L;
         memcpy(v->far + v->farat * HMAX, x, (size_t)h * 4);
         if (v->delays) find_delay(v, d, x);
-        if (v->delay >= 0) {
-            cancel(v, d, v->far + ((v->farat + L - v->delay) % L) * HMAX, e, y);
-            echo = 1;
-        }
-    }
-    if (!echo) memcpy(e, d, (size_t)h * 4);
+        cancel(v, d, v->far + ((v->farat + L - v->delay) % L) * HMAX, e, y);
+    } else memcpy(e, d, (size_t)h * 4);
     window(v, v->ebuf, e, E);
     if (v->c.aec) {
         window(v, v->ybuf, y, Y);
         for (int k = 0; k < v->k; k++) D[k] = (cpi){E[k].r + Y[k].r, E[k].i + Y[k].i};
-        if (echo) { residual(v, D, E, Y); unfound(v, D, E); }
+        residual(v, D, E, Y); unfound(v, D, E);
     }
-    suppress(v, E, echo);
+    suppress(v, E, v->c.aec);
     inv(v, E, t);
     for (int i = 0; i < h; i++) {
         e[i] = v->tail[i] + mw(t[i], v->win[i]) * 2;
