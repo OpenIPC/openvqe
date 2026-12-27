@@ -59,7 +59,7 @@ struct OpenVqe {
     int32_t open;               /* Q15 */
     int seen;
     num noise[KMAX], spp[KMAX], clean[KMAX], slow[KMAX], low[KMAX];
-    int blocks, known, found;
+    int blocks, known, found, tried;
     int32_t hc[2][3];           /* Q28 */
     int64_t hs[2][2];
     int talk, heard;
@@ -95,7 +95,8 @@ static num db(int n) { /* 10^(n / 10) */
 INL cpi turned(int32_t r, int32_t i, int16_t c, int16_t s) {
     return (cpi){(mw(r, c) - mw(i, s)) * 2, (mw(r, s) + mw(i, c)) * 2};
 }
-INL int16_t q15(int32_t x) { x = (x + (1 << 14)) >> 15; return (int16_t)(x > 32767 ? 32767 : x); }
+/* never -32768, which has no opposite in 16 bits */
+INL int16_t q15(int32_t x) { x = (x + (1 << 14)) >> 15; return (int16_t)(x > 32767 ? 32767 : x < -32767 ? -32767 : x); }
 /* down: divide by the length on the way */
 static cpi *cfft(const OpenVqe *v, cpi *x, cpi *y, int down) {
     const int h = v->h;
@@ -466,6 +467,7 @@ static void unfound(OpenVqe *v, const cpi *D, const cpi *E) {
     }
     const int hear = now > mul(K(.01), usual) && now > quiet;
     v->seen += hear && v->seen < 255;
+    v->tried += hear && !v->found;
     const int slow = 31 - __builtin_clz((uint32_t)v->seen + 1);
     if (hear) for (int b = 0; b < bands; b++) {
         num m = 0, f = 0;
@@ -621,20 +623,23 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
     cpi E[KMAX], D[KMAX], Y[KMAX];
     for (int i = 0; i < h; i++) d[i] = near[i] * 64;
     if (v->c.hpf_hz) highpass(v, d);
+    int echo = 0;
     if (v->c.aec) {
         for (int i = 0; i < h; i++) x[i] = far ? far[i] * 64 : 0;
         v->farat = (v->farat + 1) % L;
         memcpy(v->far + v->farat * HMAX, x, (size_t)h * 4);
         if (v->delays) find_delay(v, d, x);
-        cancel(v, d, v->far + ((v->farat + L - v->delay) % L) * HMAX, e, y);
-    } else memcpy(e, d, (size_t)h * 4);
+        echo = v->found || v->tried < 125;
+        if (echo) cancel(v, d, v->far + ((v->farat + L - v->delay) % L) * HMAX, e, y);
+    }
+    if (!echo) memcpy(e, d, (size_t)h * 4);
     window(v, v->ebuf, e, E);
     if (v->c.aec) {
         window(v, v->ybuf, y, Y);
         for (int k = 0; k < v->k; k++) D[k] = (cpi){E[k].r + Y[k].r, E[k].i + Y[k].i};
-        residual(v, D, E, Y); unfound(v, D, E);
+        if (echo) { residual(v, D, E, Y); unfound(v, D, E); }
     }
-    suppress(v, E, v->c.aec);
+    suppress(v, E, echo);
     inv(v, E, t);
     for (int i = 0; i < h; i++) {
         e[i] = v->tail[i] + mw(t[i], v->win[i]) * 2;

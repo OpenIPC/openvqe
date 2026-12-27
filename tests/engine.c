@@ -146,6 +146,25 @@ static void overdriven(int rate) {
     free(x); free(d); free(o); free(t); free(v);
 }
 
+/* a speaker the microphone does not hear, as with headphones: once that is
+ * clear, somebody talking passes untouched */
+static void unheard(int rate) {
+    OpenVqeConfig c;
+    openvqe_defaults(&c, rate);
+    c.ns = c.hpf_hz = 0;
+    OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
+    const int h = openvqe_frame(v), n = rate * 6 / h * h;
+    int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), *o = calloc((size_t)n, 2);
+    seed = 7; speaker(x, n, rate);
+    seed = 99; speaker(d, n, rate);
+    for (int i = 0; i + h <= n; i += h) openvqe_process(v, d + i, x + i, o + i);
+    double a = 0, b = 0;
+    for (int i = n / 2; i < n; i++) { const double e = o[i] - d[i - h]; a += (double)d[i - h] * d[i - h]; b += e * e; }
+    printf("%d Hz, speaker not heard: delay %d, error at %.1f dB\n", rate, openvqe_delay_ms(v), 10 * log10((b + 1) / a));
+    CHECK(b < 1e-3 * a, "a talker cancelled without echo");
+    free(x); free(d); free(o); free(v);
+}
+
 /* playback from the first sample must not pass for background noise */
 static void early(int rate) {
     double left[2];
@@ -299,6 +318,7 @@ int main(int argc, char **argv) {
         if (!*only || !strcmp(only, "short")) short_search(r);
         if (!*only || !strcmp(only, "silence")) silence_votes(r);
         if (!*only || !strcmp(only, "early")) early(r);
+        if (!*only || !strcmp(only, "unheard")) unheard(r);
         if (!*only || !strcmp(only, "overdriven")) overdriven(r);
         if (!*only || !strcmp(only, "extremes")) extremes(r);
         if (!*only || !strcmp(only, "highpass")) highpass(r);

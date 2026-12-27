@@ -64,7 +64,7 @@ struct OpenVqe {
     float noise[KMAX], spp[KMAX], clean[KMAX];
     float slow[KMAX], low[KMAX]; /* the least there was before the echo is known */
     int blocks, known;
-    int found;                 /* the delay is the search's, not a guess */
+    int found, tried;          /* the delay is the search's, not a guess; blocks spent on the guess */
     /* level */
     float hc[2][3], hs[2][2];   /* high-pass: two biquads */
     int talk, heard;            /* this block is speech; how many were */
@@ -322,6 +322,7 @@ static void unfound(OpenVqe *v, const cpx *D, const cpx *E) {
     }
     const int hear = now > .01f * usual && now > 1e-5f;
     v->seen += hear && v->seen < 255;
+    v->tried += hear && !v->found;
     const float slow = 1.f / (float)(1 << (31 - __builtin_clz((unsigned)v->seen + 1)));
     if (hear) for (int b = 0; b < bands; b++) {
         float m = 0, f = 0;
@@ -500,20 +501,25 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
     cpx E[KMAX], D[KMAX], Y[KMAX];
     for (int i = 0; i < h; i++) d[i] = (float)near[i] * (1.f / 32768);
     if (v->c.hpf_hz) highpass(v, d);
+    int echo = 0;
     if (v->c.aec) {
         for (int i = 0; i < h; i++) x[i] = far ? (float)far[i] * (1.f / 32768) : 0;
         v->farat = (v->farat + 1) % L;
         memcpy(v->far + v->farat * HMAX, x, (size_t)h * sizeof(float));
         if (v->delays) find_delay(v, d, x);
-        cancel(v, d, v->far + ((v->farat + L - v->delay) % L) * HMAX, e, y);
-    } else memcpy(e, d, (size_t)h * sizeof(float));
+        /* A second of the speaker that has not borne out the guess ends it: the
+         * microphone may not hear the speaker, and a talker is best left alone. */
+        echo = v->found || v->tried < 125;
+        if (echo) cancel(v, d, v->far + ((v->farat + L - v->delay) % L) * HMAX, e, y);
+    }
+    if (!echo) memcpy(e, d, (size_t)h * sizeof(float));
     window(v, v->ebuf, e, E);
     if (v->c.aec) {
         window(v, v->ybuf, y, Y);
         for (int k = 0; k < v->k; k++) { D[k].r = E[k].r + Y[k].r; D[k].i = E[k].i + Y[k].i; }
-        residual(v, D, E, Y); unfound(v, D, E);
+        if (echo) { residual(v, D, E, Y); unfound(v, D, E); }
     }
-    suppress(v, E, v->c.aec);
+    suppress(v, E, echo);
     fft_inv(&v->fft, E, t);
     for (int i = 0; i < h; i++) {
         e[i] = v->tail[i] + t[i] * v->win[i];

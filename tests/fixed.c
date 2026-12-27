@@ -64,7 +64,7 @@ static uint32_t same(int rate) {
 int main(void) {
     numbers();
     /* a change of the engine changes these; a change of target must not */
-    static const uint32_t want[] = {0xa56a5e65, 0xf7e60024};
+    static const uint32_t want[] = {0xb9272528, 0x450dffe8};
     for (int i = 0; i < 2; i++) if (same(8000 << i) != want[i]) { bad++; printf("FAIL the output is not the one recorded\n"); }
     return bad != 0;
 }
