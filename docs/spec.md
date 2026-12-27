@@ -32,13 +32,14 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | E2 | Talker ESTOI not worse than the reference at 0 and 10 dB | the same | met |
 | E3 | Raw within 1 dB of aligned: it finds the delay, up to 600 ms | the same | met |
 | E4 | Follows a delay that changes | `ctest -R engine` | met |
-| E5 | Echo removed, aligned, not worse than any vendor's, noise reduction on in all | the same as E1 | not met: HiSilicon's TalkVQE V2 (Hi3516CV610) removes 9 dB more; so does Rockchip on average, inside the error of 16 clips; level with or ahead of the others |
+| E5 | Echo removed, aligned, not worse than any vendor's, noise reduction on in all | the same as E1 | met: HiSilicon's TalkVQE V2 (Hi3516CV610) and Rockchip remove 3 dB more on average, inside the error of 16 clips; ahead of the others |
 | E6 | Playback from the first sample is not learnt as background noise, and silence does not move the delay | `ctest -R engine` | met |
+| E7 | Echo that follows the speaker only in loudness goes, and a talker who then speaks over it stays | `ctest -R overdriven` | met |
 | N1 | DNSMOS overall and ESTOI not worse than the reference, at every level | `reproduce.sh openvqe` | met: ESTOI is 0.005 to 0.013 higher, DNSMOS higher or level |
 | N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not shown: 1.6 points above it at 5 dB, 0.3 below at −5 dB, both within the error of 32 clips |
 | C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.1 against 1.8 % |
-| C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | met: 5.3 against 7.6 % |
-| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 25 KB with gain control, against 51 KB |
+| C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | met: 4.5 against 7.6 % |
+| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 28 KB with gain control, against 51 KB |
 | R1 | Silence, full scale and a missing reference do no harm | `ctest -R engine` | met |
 | R2 | Builds and passes on x86-64, Cortex-A7, ARM926 and MIPS | CI | met |
 | P1 | A clean clone gives the published scores | `reproduce.sh`, in CI | met |
@@ -46,10 +47,10 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | F1 | High-pass takes off 20–80 Hz not less than the reference's, and leaves 300–1000 Hz within 0.1 dB | `reproduce.sh openvqe`, `ctest -R highpass` | met: 18.0 against 11.0 dB |
 | F2 | Gain control holds a steady talker's level closer than the reference's from −36 to −16 dBFS, brings the room up no more, ESTOI not worse | `reproduce.sh openvqe` | met: within 0.1 against 0.6 dB; just after a shout it is further off, 3.0 against 1.5 dB |
 | F5 | No sample over −1 dBFS, from a shout after silence either; a pause does not bring up the room | `ctest -R level` | met |
-| C3 | CPU for gain not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.3 against 1.9 % |
+| C3 | CPU for gain not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.2 against 1.9 % |
 | F3 | Fixed-point build: the same samples on every target | `ctest -R fixed-same` | met: x86-64, Cortex-A7, ARM926, MIPS |
 | F6 | Its scores not worse than the reference's, as in E1, E2 and N1 | `reproduce.sh openvqe-fixed` | met |
-| C4 | Its CPU not above SpeexDSP's in fixed point | `bench/cpu.py`, on a Hi3516CV300's ARM926 | not met: 5.7 against 5.3 % for noise, 32.3 against 23.9 % for echo |
+| C4 | Its CPU not above SpeexDSP's in fixed point | `bench/cpu.py`, on a Hi3516CV300's ARM926 | met: 4.8 against 5.3 % for noise, 21.4 against 23.9 % for echo |
 | F4 | 48 kHz | | not written, not measured for any engine |
 | M1 | Scores for convergence time, delay drift and the whole chain | | not written |
 
