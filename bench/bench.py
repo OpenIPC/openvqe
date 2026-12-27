@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-3-Clause
+"""Build the test cases, run every engine on them, score, and report.
+
+    bench.py [--split tune|test] [--engines a,b] [--registry more.json]...
+             [--limit N] [--jobs N] [--out results.json]
+
+A registry maps an engine name to its command and to the --set keys it gets
+for each task ("ns", "aec"); an engine without a task's key skips that task.
+Private engines come from an extra --registry, so nothing about them has to
+be in this repository. docs/method.md explains every number."""
+import argparse, concurrent.futures as cf, functools, hashlib, json, os, pathlib, subprocess, sys, warnings
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import resample_poly, correlate
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+warnings.filterwarnings('ignore')
+FS = 16000
+# name: (SNR dB, active speech level dBFS)
+NS_CONDS = {'snr-5': (-5, -26), 'snr5': (5, -26), 'snr15': (15, -26), 'quiet': (5, -46)}
+
+def load(p):
+    r, x = wavfile.read(p)
+    x = x.astype(np.float64) / 32768
+    return x if r == FS else resample_poly(x, FS, r)
+
+def save(p, x, rate):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if rate != FS: x = resample_poly(x, rate, FS)
+    wavfile.write(p, rate, np.clip(np.round(x * 32768), -32768, 32767).astype(np.int16))
+
+def active_rms(x):
+    """RMS over the 20 ms frames within 30 dB of the loudest."""
+    f = x[:len(x) // 320 * 320].reshape(-1, 320)
+    e = (f ** 2).mean(1)
+    return float(np.sqrt(e[e > e.max() * 1e-3].mean()) + 1e-12)
+
+def bulk_delay(far, mic):
+    """Samples by which the echo lags the reference, from whitened correlation."""
+    n = 1 << int(np.ceil(np.log2(len(far) + len(mic))))
+    c = np.fft.rfft(mic, n) * np.conj(np.fft.rfft(far, n))
+    r = np.fft.irfft(c / (np.abs(c) + 1e-9), n)
+    return int(np.argmax(np.abs(r[:FS])))
+
+def prepare(split, limit):
+    work, cases = ROOT / 'work/cases' / split, []
+    noisy = sorted((ROOT / 'data/dns' / split).glob('*_noisy.wav'))
+    for f in noisy[:limit]:
+        k = f.stem.split('_')[0]
+        clean = load(f.with_name(f'{k}_clean.wav')); noise = load(f) - clean
+        for cond, (snr, lvl) in NS_CONDS.items():
+            s = clean * 10 ** (lvl / 20) / active_rms(clean)
+            v = noise * (10 ** ((lvl - snr) / 20) / (np.sqrt((noise ** 2).mean()) + 1e-12))
+            g = min(1.0, 0.98 / np.abs(s + v).max())
+            for rate in (8000, 16000):
+                b = work / f'ns/{cond}/{k}_{rate}'
+                near, ref = b.with_suffix('.near.wav'), b.with_suffix('.ref.wav')
+                if not ref.exists():
+                    save(near, (s + v) * g, rate); save(ref, s * g, rate)
+                cases.append(dict(task='ns', cond=cond, rate=rate, clip=k, near=str(near), ref=str(ref)))
+    scen = {'farend-singletalk': 'st', 'doubletalk': 'dt', 'nearend-singletalk': 'nst'}
+    for name, tag in scen.items():
+        for f in sorted((ROOT / 'data/aec' / split).glob(f'{name}_*_mic.wav'))[:limit]:
+            k = f.stem.split('_')[1]
+            for mode in ('raw', 'aligned'):
+                b = work / f'aec/{tag}/{k}_{mode}'
+                near, far, played = (b.with_suffix(x) for x in ('.near.wav', '.far.wav', '.played.wav'))
+                if not far.exists():
+                    mic = load(f); lp = f.with_name(f.name.replace('_mic', '_lpb'))
+                    spk = load(lp) if lp.exists() else np.zeros_like(mic)
+                    n = min(len(mic), len(spk)); mic, spk = mic[:n], spk[:n]
+                    save(played, spk, FS)
+                    if mode == 'aligned':
+                        # leave 10 ms, so the echo never leads the reference
+                        d = max(0, bulk_delay(spk, mic) - FS // 100)
+                        spk = np.concatenate([np.zeros(d), spk])[:n]
+                    save(near, mic, FS); save(far, spk, FS)
+                cases.append(dict(task='aec', cond=f'{tag}-{mode}', tag=tag, rate=FS, clip=k, near=str(near), far=str(far), played=str(played)))
+    # Double talk with a known talker: clean speech laid over a real recorded
+    # echo, from the middle on, so the canceller has had time to converge.
+    talk = sorted((ROOT / 'data/dns' / split).glob('*_clean.wav'))
+    echo = sorted((ROOT / 'data/aec' / split).glob('farend-singletalk_*_mic.wav'))
+    for i, f in enumerate(echo[:limit]):
+        k = f.stem.split('_')[1]
+        for ser in (0, 10):
+            b = work / f'aec/mix/{k}_{ser}'
+            near, far, ref = (b.with_suffix(x) for x in ('.near.wav', '.far.wav', '.ref.wav'))
+            if not ref.exists():
+                mic, spk = load(f), load(f.with_name(f.name.replace('_mic', '_lpb')))
+                n = min(len(mic), len(spk)); mic, spk = mic[:n], spk[:n]; h = n // 2
+                t = load(talk[i % len(talk)]); t = np.tile(t, n // len(t) + 1)[:n - h]
+                t = np.concatenate([np.zeros(h), t * active_rms(mic[h:]) * 10 ** (ser / 20) / active_rms(t)])
+                g = min(1.0, 0.98 / np.abs(mic + t).max())
+                save(near, (mic + t) * g, FS); save(far, spk, FS); save(ref, t * g, FS)
+            cases.append(dict(task='aec', cond=f'mix-ser{ser}', tag='mix', rate=FS, clip=k, near=str(near), far=str(far), ref=str(ref)))
+    return cases
+
+# --- scores ---
+@functools.lru_cache(None)
+def session(name):
+    import onnxruntime as ort
+    o = ort.SessionOptions(); o.intra_op_num_threads = o.inter_op_num_threads = 1
+    return ort.InferenceSession(str(ROOT / 'models' / name), o)
+
+def align(x, ref, most=1600):
+    """Shift x by the engine's own delay (at most 100 ms) and cut to ref."""
+    c = correlate(x, ref, method='fft'); m = len(ref) - 1
+    d = int(np.argmax(np.abs(c[m:m + most])))
+    y = np.zeros_like(ref); t = x[d:d + len(ref)]; y[:len(t)] = t
+    return y, d
+
+def dnsmos(x):
+    x = x * (10 ** (-26 / 20) / active_rms(x))
+    n = int(9.01 * FS)
+    while len(x) < n: x = np.concatenate([x, x])
+    r = [session('dnsmos_p835.onnx').run(None, {'input_1': x[i:i + n].astype('f4')[None]})[0][0]
+         for i in range(0, len(x) - n + 1, FS)]
+    s, b, o = np.mean(r, 0)
+    return (float(np.polyval([-0.08397278, 1.22083953, 0.0052439], s)), float(np.polyval([-0.13166888, 1.60915514, -0.39604546], b)),
+            float(np.polyval([-0.06766283, 1.11546468, 0.04602535], o)))
+
+def score_ns(c, out):
+    from pesq import pesq
+    from pystoi import stoi
+    ref, x = load(c['ref']), load(out)
+    x, d = align(x, ref)
+    if (x ** 2).mean() < 1e-12: x = x + 1e-6 * np.random.default_rng(0).normal(size=len(x))
+    a = (x @ ref) / (ref @ ref); e = x - a * ref
+    r = {'sisdr': 10 * np.log10(a * a * (ref @ ref) / (e @ e + 1e-20)), 'estoi': stoi(ref, x, FS, extended=True), 'delay_ms': d / 16}
+    try: r['pesq'] = pesq(8000 if c['rate'] == 8000 else FS, *((resample_poly(v, 1, 2) for v in (ref, x)) if c['rate'] == 8000 else (ref, x)), 'nb' if c['rate'] == 8000 else 'wb')
+    except Exception: r['pesq'] = 1.0  # PESQ found no speech left
+    r['sig'], r['bak'], r['ovrl'] = dnsmos(x)
+    return r
+
+def aecmos(tag, far, mic, enh):
+    import librosa
+    def mel(x):
+        m = librosa.feature.melspectrogram(y=x, sr=FS, n_fft=513, hop_length=256, n_mels=160)
+        return ((librosa.power_to_db(m, ref=np.max) + 40) / 40).T
+    n = 20 * FS; f = [mel(v[:n]) for v in (far, mic, enh)]
+    mark = (0 if tag == 'nst' else 1, 0 if tag == 'st' else 1, 1)
+    f = [np.concatenate([v, np.full((20, 160), m), np.zeros((20, 160))]) for v, m in zip(f, mark)]
+    s = session('aecmos_16k.onnx')
+    r = s.run([], {s.get_inputs()[0].name: np.stack(f)[None].astype('f4'), 'h0': np.zeros((4, 1, 64), 'f4')})[0]
+    return float(np.ravel(r)[0]), float(np.ravel(r)[1])
+
+def score_mix(c, out):
+    from pystoi import stoi
+    ref, x = load(c['ref']), load(out); h = len(ref) // 2
+    x, _ = align(x, ref); ref, x = ref[h:], x[h:]
+    if (x ** 2).mean() < 1e-12: x = x + 1e-6 * np.random.default_rng(0).normal(size=len(x))
+    a = (x @ ref) / (ref @ ref); e = x - a * ref
+    return {'sisdr': 10 * np.log10(a * a * (ref @ ref) / (e @ e + 1e-20)), 'estoi': stoi(ref, x, FS, extended=True)}
+
+def score_aec(c, out):
+    if c['tag'] == 'mix': return score_mix(c, out)
+    # always against what was played, whatever alignment the engine was given
+    far, mic, x = load(c['played']), load(c['near']), load(out)
+    # the part the challenge rates, after the time given to converge
+    n = len(mic)
+    i = {'st': n // 2, 'dt': n - int((n / FS - 15) / 2 * FS) if n > 17 * FS else n // 2, 'nst': 0}[c['tag']]
+    far, mic, y = far[i:], mic[i:], x[i:]
+    e, d = aecmos(c['tag'], far, mic, y)
+    r = {'echo_mos': e, 'deg_mos': d}
+    if c['tag'] == 'st': r['erle'] = 10 * np.log10((mic ** 2).mean() / ((y ** 2).mean() + 1e-12))
+    return r
+
+@functools.lru_cache(None)
+def digest(p):
+    return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+
+def job(a):
+    """Run and score one case. The score is kept under a key made of
+    everything it depends on: the engine's files and settings, the input
+    files, and this script."""
+    name, eng, c = a
+    sub = dict(root=str(ROOT), build=os.environ.get('OVQ_BUILD', str(ROOT / 'build')), python=sys.executable)
+    words = [w.format(**sub) for w in eng['cmd']]
+    files = [w for w in words + [c[k] for k in ('near', 'far', 'ref', 'played') if k in c] if os.path.isfile(w)]
+    cid = hashlib.sha256(json.dumps([name, words, eng[c['task']], c, [digest(f) for f in files + [__file__]]]).encode()).hexdigest()[:24]
+    kept = ROOT / 'work/scores' / f'{cid}.json'
+    if kept.exists(): return json.loads(kept.read_text())
+    r = run_case(name, eng, words, c, cid)
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    tmp = kept.with_suffix(f'.{os.getpid()}'); tmp.write_text(json.dumps(r)); tmp.replace(kept)
+    return r
+
+def run_case(name, eng, words, c, cid):
+    d = ROOT / 'work/out' / name / c['task'] / c['cond']; d.mkdir(parents=True, exist_ok=True)
+    out, st = d / f"{c['clip']}_{c['rate']}_{cid}.wav", d / f'{cid}.stats'
+    cmd = words + ['--near', c['near'], '--out', str(out), '--stats', str(st)]
+    if 'far' in c: cmd += ['--far', c['far']]
+    for k in eng[c['task']]: cmd += ['--set', k]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    base = {k: c[k] for k in ('task', 'cond', 'rate', 'clip')} | {'engine': name}
+    if p.returncode == 3: return base | {'unsupported': True}
+    if p.returncode: raise RuntimeError(f'{name} {cmd}: {p.returncode}\n{p.stderr[-400:]}')
+    return base | (score_ns if c['task'] == 'ns' else score_aec)(c, out)
+
+def ci(v, n=2000):
+    v = np.asarray(v); g = np.random.default_rng(0)
+    m = v[g.integers(0, len(v), (n, len(v)))].mean(1)
+    return float(v.mean()), float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5))
+
+METRICS = {'ns': ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms'), 'aec': ('echo_mos', 'deg_mos', 'erle', 'sisdr', 'estoi')}
+def report(rows):
+    out = []
+    keys = sorted({(r['task'], r['cond'], r['rate']) for r in rows}, key=lambda k: (k[0] != 'ns', k[2], list(NS_CONDS).index(k[1]) if k[1] in NS_CONDS else 9, k[1]))
+    for t, cond, rate in keys:
+        sel = [r for r in rows if (r['task'], r['cond'], r['rate']) == (t, cond, rate) and not r.get('unsupported')]
+        ms = [m for m in METRICS[t] if any(m in r for r in sel)]
+        out += [f'\n#### {t} {cond}, {rate // 1000} kHz\n', '| engine | ' + ' | '.join(ms) + ' |', '|---' * (len(ms) + 1) + '|']
+        for e in dict.fromkeys(r['engine'] for r in sel):
+            q = [r for r in sel if r['engine'] == e]
+            cells = []
+            for m in ms:
+                a, lo, hi = ci([r[m] for r in q]); cells.append(f'{a:.2f} ±{(hi - lo) / 2:.2f}')
+            out.append(f'| {e} | ' + ' | '.join(cells) + ' |')
+    return '\n'.join(out)
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--split', default='test'); p.add_argument('--engines'); p.add_argument('--registry', action='append', default=[])
+    p.add_argument('--limit', type=int); p.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 2) - 2))
+    p.add_argument('--task'); p.add_argument('--out', default=str(ROOT / 'work/results.json'))
+    a = p.parse_args()
+    eng = {}
+    for f in [ROOT / 'bench/engines.json', *a.registry]: eng |= json.load(open(f))
+    if a.engines: eng = {k: eng[k] for k in a.engines.split(',')}
+    cases = [c for c in prepare(a.split, a.limit) if a.task in (None, c['task'])]
+    jobs = [(n, e, c) for n, e in eng.items() for c in cases if c['task'] in e]
+    with cf.ProcessPoolExecutor(a.jobs) as ex:
+        rows = list(ex.map(job, jobs, chunksize=4))
+    json.dump(rows, open(a.out, 'w'), indent=0)
+    print(report(rows))
+
+if __name__ == '__main__': main()

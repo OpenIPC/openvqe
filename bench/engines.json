@@ -1,0 +1,11 @@
+{
+  "passthrough":     {"cmd": ["{build}/passthrough"], "ns": [], "aec": []},
+  "speexdsp-float":  {"cmd": ["{build}/speexdsp-float"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"]},
+  "speexdsp-fixed":  {"cmd": ["{build}/speexdsp-fixed"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"]},
+  "webrtc-ns":       {"cmd": ["{build}/webrtc"], "ns": ["ns=float"]},
+  "webrtc-nsx":      {"cmd": ["{build}/webrtc"], "ns": ["ns=fixed"]},
+  "webrtc-aec":      {"cmd": ["{build}/webrtc"], "aec": ["aec=aec", "ns=0"]},
+  "webrtc-aecm":     {"cmd": ["{build}/webrtc"], "aec": ["aec=aecm", "ns=0"]},
+  "rnnoise-0.1":     {"cmd": ["{build}/rnnoise01"], "ns": []},
+  "gtcrn":           {"cmd": ["{python}", "{root}/engines/gtcrn.py"], "ns": []}
+}
