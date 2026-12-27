@@ -1,0 +1,32 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  engines:
+    # GitHub's own runners only: pull requests here come from anyone.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: x86_64}
+          - {name: cortex-a7, pkg: gcc-arm-linux-gnueabihf, cc: arm-linux-gnueabihf-gcc, cpu: arm, run: qemu-arm-static, flags: -mcpu=cortex-a7 -mfpu=neon-vfpv4}
+          - {name: arm926, pkg: gcc-arm-linux-gnueabi, cc: arm-linux-gnueabi-gcc, cpu: arm, run: qemu-arm-static, flags: -mcpu=arm926ej-s -marm}
+          - {name: mipsel, pkg: gcc-mipsel-linux-gnu, cc: mipsel-linux-gnu-gcc, cpu: mips, run: qemu-mipsel-static}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.pkg
+        run: sudo apt-get update -q && sudo apt-get install -yq qemu-user-static ${{ matrix.pkg }}
+      - run: scripts/fetch-deps.sh
+      - run: >
+          cmake -B build ${{ matrix.cc && format('-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR={0} -DCMAKE_C_COMPILER={1} -DOVQ_STATIC=ON', matrix.cpu, matrix.cc) || '' }}
+          -DCMAKE_C_FLAGS="${{ matrix.flags }}"
+      - run: cmake --build build -j4
+      - run: ctest --test-dir build --output-on-failure --no-tests=error -j4
+        env:
+          OVQ_RUN: ${{ matrix.run }}
