@@ -134,7 +134,11 @@ def prepare(split, limit):
             made.append(c)
         done = b.with_name(f'{k}.json')
         if not done.exists():
-            made = []; o = onset(spk); m, x = mic[o:o + 8 * FS], spk[o:o + 8 * FS]; lvl = active_rms(m)
+            # the delay taken out, as in 'aligned', so that only the start or the
+            # drift is judged; 'echo-raw' leaves it in
+            made = []; o = onset(spk); put('start', 'echo-raw', mic[o:o + 8 * FS], spk[o:o + 8 * FS])
+            spk = np.concatenate([np.zeros(max(0, bulk_delay(spk, mic) - FS // 100)), spk])[:n]
+            o = onset(spk); m, x = mic[o:o + 8 * FS], spk[o:o + 8 * FS]; lvl = active_rms(m)
             put('start', 'echo', m, x)
             for ser in (0, 10):
                 r = t[:len(m)] * lvl * 10 ** (ser / 20); put('start', f'talk-ser{ser}', m + r, x, r)
@@ -243,7 +247,7 @@ def gone(mic, x): return 10 * np.log10(((mic ** 2).mean() + 1e-12) / ((x ** 2).m
 
 def score_start(c, out):
     mic, x = load(c['near']), load(out); x = np.concatenate([x, np.zeros(max(0, len(mic) - len(x)))])
-    if c['cond'] == 'echo': return {f'erle_{b}': gone(mic[a * FS:b * FS], x[a * FS:b * FS]) for a, b in ((0, 2), (2, 4), (4, 8))}
+    if c['cond'].startswith('echo'): return {f'erle_{b}': gone(mic[a * FS:b * FS], x[a * FS:b * FS]) for a, b in ((0, 2), (2, 4), (4, 8))}
     ref = load(c['ref']); x, _ = align(x, ref)
     return talker(ref[-4 * FS:], x[-4 * FS:]) if c['cond'] == 'turns' else talker(ref[:4 * FS], x[:4 * FS])
 
