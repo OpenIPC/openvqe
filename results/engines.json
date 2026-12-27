@@ -51,6 +51,24 @@
   "where": "x86-64",
   "set": "up to 24 dB of gain"
  },
+ "openvqe-both": {
+  "label": "**OpenVQE** ²",
+  "what": "`src/`",
+  "where": "x86-64",
+  "set": "echo and noise reduction together"
+ },
+ "speexdsp-both": {
+  "label": "SpeexDSP, float ²",
+  "what": "SpeexDSP",
+  "where": "x86-64",
+  "set": "echo and noise reduction together"
+ },
+ "webrtc-both": {
+  "label": "WebRTC AEC and NS, float ²",
+  "what": "WebRTC, C cores",
+  "where": "x86-64",
+  "set": "echo and noise reduction together"
+ },
  "rnnoise-0.1": {
   "label": "RNNoise 0.1.1",
   "what": "RNNoise",

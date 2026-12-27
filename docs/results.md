@@ -12,9 +12,9 @@ to reach, [method.md](method.md) what the scores mean.
   an unknown delay OpenVQE removes more than any engine that keeps the talker as
   intelligible. AECM, XM, Axera, and TalkVQE V2 with its noise stage on, remove as
   much or more, and more of the talker with it.
-- **It is not the best at everything.** With the delay known, and their own noise
-  reduction on, TalkVQE V2 and Rockchip remove 11 dB more on average (Rockchip's
-  just inside the error of 16 clips), and WebRTC AEC has a slightly better echo rating. SigmaStar and
+- **It is not the best at everything.** With the delay known and noise reduction on
+  in all three, TalkVQE V2 and Rockchip remove 9 dB more on average
+  ([more below](#echo-and-noise-together)), and WebRTC AEC has a slightly better echo rating. SigmaStar and
   Rockchip rate better for other damage when both ends talk (`deg_mos`).
 - **Noise: OpenVQE keeps talkers a little clearer than the Hi3516EV200's
   engine at every level** (0.005 to 0.013 of ESTOI, small but beyond the error), with a
@@ -100,6 +100,9 @@ talker survives, with the echo as loud as they are, and 10 dB below.
 | SpeexDSP, float | 4.3 dB | 6.0 dB | 3.00 | 3.32 | 0.67 | 0.86 |
 | WebRTC AEC | 6.7 dB | 14.0 dB | 3.36 | 4.41 | 0.59 | 0.79 |
 | WebRTC AECM | 15.0 dB | 15.1 dB | 4.26 | 4.28 | 0.38 | 0.59 |
+| **OpenVQE** ² | 16.4 dB | 16.4 dB | 3.94 | 3.93 | 0.67 | 0.87 |
+| SpeexDSP, float ² | 9.0 dB | 12.4 dB | 2.74 | 3.14 | 0.70 | 0.86 |
+| WebRTC AEC and NS, float ² | 8.5 dB | 16.7 dB | 2.97 | 3.91 | 0.57 | 0.78 |
 | HiSilicon Hi3516EV200 | 2.9 dB | 7.6 dB | 2.97 | 3.76 | 0.61 | 0.81 |
 | HiSilicon Hi3516CV610, classic | 2.9 dB | 7.7 dB | 2.81 | 3.54 | 0.61 | 0.81 |
 | HiSilicon Hi3516CV610, TalkVQE V2 | 8.7 dB | 13.5 dB | 3.47 | 4.01 | 0.62 | 0.83 |
@@ -113,6 +116,31 @@ talker survives, with the echo as loud as they are, and 10 dB below.
 <!-- /echo -->
 
 ² With its own noise reduction on, which flatters the echo removed.
+
+### Echo and noise together
+
+Rockchip's engine cannot be scored without its noise reduction, so the fair
+comparison has it on everywhere: the rows marked ². It adds only 2 dB for
+OpenVQE. Against the two that remove most, clip by clip:
+
+| OpenVQE ² less the other | Rockchip 3A | TalkVQE V2 with `nr` |
+|---|---|---|
+| Removed, delay not known | **+15.5 dB** (+4.4 to +24.5) | −0.7 dB (−7.4 to +7.1) |
+| Removed, delay known | −9.1 dB (−21.7 to +1.7) | **−9.1 dB** (−14.0 to −4.6) |
+| Echo rating, delay not known | **+1.83** (+1.14 to +2.40) | **+0.93** (+0.39 to +1.52) |
+| Echo rating, delay known | +0.02 (−0.34 to +0.45) | +0.23 (−0.07 to +0.53) |
+| Talker ESTOI, 0 dB | **+0.12** (+0.09 to +0.15) | **+0.10** (+0.07 to +0.13) |
+
+In brackets the 95 % interval; bold where it leaves out zero. Rockchip's higher
+average at a known delay comes from a few clips: OpenVQE removes more on 10 of
+the 16. TalkVQE V2 removes more on 13.
+
+The gap to TalkVQE V2 is not one of settings. On `dev`, allowing OpenVQE to
+suppress more gained 0.6 dB. It comes from some clips: on 7 of 24 TalkVQE V2
+removes at least 16 dB more, on 4 OpenVQE removes more. In three of the 7 the
+microphone follows the loudspeaker signal poorly (mean coherence 0.04 to 0.29),
+which points to distortion or a changing path that a linear filter cannot take
+off. Others of the 7 follow it well, so that is not the whole cause.
 
 ⁴ Echo with its `nr` stage on, which flatters the echo removed; in the noise
 table, its `pnr` stage in place of `nr`.
@@ -179,6 +207,7 @@ Noise reduction:
 | HiSilicon Hi3516EV200 |  | 1.8 % |  |  |  |  |
 | HiSilicon Hi3516CV610, classic |  | 1.9 % |  |  |  |  |
 | HiSilicon Hi3516CV610, TalkVQE V2 |  | 2.0 % |  |  |  |  |
+| HiSilicon Hi3516CV610, TalkVQE V2 ⁴ |  | 6.9 % |  |  |  |  |
 | Rockchip ANR | 0.9 % |  |  |  |  |  |
 | SigmaStar |  |  |  | 2.8 % |  |  |
 | Novatek ² |  |  | 3.3 % |  |  |  |
@@ -196,10 +225,14 @@ Echo cancellation:
 | SpeexDSP, float | 4.9 % | 8.5 % | 8.2 % | 9.4 % | 7.9 % |  |
 | WebRTC AEC | 6.2 % | 10.3 % | 9.3 % | 11.5 % | 10.4 % |  |
 | WebRTC AECM | 2.1 % | 3.3 % | 3.2 % | 3.7 % | 3.4 % | 8.1 % |
+| **OpenVQE** ² |  | 5.3 % |  |  |  |  |
+| SpeexDSP, float ² |  | 8.3 % |  |  |  |  |
+| WebRTC AEC and NS, float ² |  | 17.9 % |  |  |  |  |
 | HiSilicon Hi3516CV300 |  |  |  |  |  | 26.7 % |
 | HiSilicon Hi3516EV200 |  | 7.6 % |  |  |  |  |
 | HiSilicon Hi3516CV610, classic |  | 8.0 % |  |  |  |  |
 | HiSilicon Hi3516CV610, TalkVQE V2 |  | 12.3 % |  |  |  |  |
+| HiSilicon Hi3516CV610, TalkVQE V2 ⁴ |  | 13.8 % |  |  |  |  |
 | Rockchip 3A ² | 7.1 % |  |  |  |  |  |
 | SigmaStar |  |  |  | 6.2 % |  |  |
 | Novatek ² |  |  | 9.8 % |  |  |  |
@@ -298,6 +331,9 @@ from `results/scores.csv` but not rerun from here.
 | WebRTC AEC | WebRTC, C cores | x86-64 | `aec_level=0`, chosen on `tune` |
 | WebRTC AECM | WebRTC, C cores | x86-64 | defaults |
 | WebRTC AGC | WebRTC, C cores | x86-64 | up to 24 dB of gain |
+| **OpenVQE** ² | `src/` | x86-64 | echo and noise reduction together |
+| SpeexDSP, float ² | SpeexDSP | x86-64 | echo and noise reduction together |
+| WebRTC AEC and NS, float ² | WebRTC, C cores | x86-64 | echo and noise reduction together |
 | RNNoise 0.1.1 | RNNoise | x86-64 | defaults |
 | GTCRN | GTCRN, ONNX Runtime | x86-64 | defaults |
 | GTCRN, 16-bit C | `engines/gtcrn_net.h`, the same weights | x86-64 | defaults |
