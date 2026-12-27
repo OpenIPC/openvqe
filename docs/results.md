@@ -47,18 +47,20 @@ DNSMOS overall / ESTOI on 32 held-out clips. Higher is better.
 ¹ The only one of its stages we could confirm we were driving.
 
 Words a recogniser (faster-whisper large-v3-turbo) gets wrong, against what it
-hears in the clean clips; 880 words:
+hears in the clean clips; 880 words in 32 clips. In brackets, the 95 % interval
+of the difference from untouched sound:
 
 <!-- words -->
 | Engine | 5 dB | −5 dB |
 |---|---|---|
 | untouched | 3.3 % | 20.9 % |
-| SpeexDSP, fixed point | 4.1 % | 24.4 % |
-| WebRTC NS, fixed point | 3.4 % | 23.1 % |
-| RNNoise 0.1.1 | 5.7 % | 42.5 % |
-| GTCRN | 6.0 % | 31.2 % |
-| HiSilicon | 4.4 % | 28.6 % |
-| Goke, one stage ¹ | 4.5 % | 26.8 % |
+| **OpenVQE** | 6.5 % (+0.0 to +8.5) | 30.8 % (+5.3 to +14.7) |
+| SpeexDSP, fixed point | 4.1 % (-0.5 to +2.4) | 24.4 % (+0.7 to +6.2) |
+| WebRTC NS, fixed point | 3.4 % (-1.2 to +1.5) | 23.1 % (-1.0 to +5.2) |
+| RNNoise 0.1.1 | 5.7 % (+0.4 to +4.5) | 42.5 % (+15.9 to +27.6) |
+| GTCRN | 6.0 % (+0.5 to +5.4) | 31.2 % (+5.8 to +15.6) |
+| HiSilicon | 4.4 % (+0.0 to +2.4) | 28.6 % (+3.9 to +13.2) |
+| Goke, one stage ¹ | 4.5 % (-0.2 to +2.8) | 26.8 % (+2.9 to +9.0) |
 <!-- /words -->
 
 ## Echo cancellation, 16 kHz
