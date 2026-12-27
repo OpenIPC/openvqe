@@ -39,7 +39,8 @@ talks over the echo from the first word, and the first 4 s are scored. `turns` i
 8 s of echo, 4 s of the talker alone, then 4 s of both, which are scored.
 
 `drift` resamples the reference by ±200 ppm, as when the speaker and the
-microphone have a crystal each. The recording plays twice; `erle` is over the middle
+microphone have a crystal each. At most 15 s of the recording plays twice, so the
+drift adds up to 6 ms; `erle` is over the middle
 third, and the last third has a talker 10 dB above the echo.
 
 `kept` is the talker's level in the output against the input. An engine that

@@ -148,8 +148,9 @@ def prepare(split, limit):
             put('start', 'turns', np.concatenate([m, quiet, m[q:]])[:len(r)] + r[:len(m) + q + len(m[q:])], np.concatenate([x, np.zeros(q), x[q:]]), r[:len(m) + q + len(m[q:])])
             for ppm in (0, 200, -200):
                 # the same echo twice over; in the last third somebody talks, 10 dB above it
-                # 20 ms late, so that the drift never puts it ahead of the speaker
-                m2, x2 = np.concatenate([np.zeros(FS // 50), np.tile(mic, 2)]), np.tile(spk, 2)
+                # at most 15 s, so that the drift adds up to 6 ms, within the 10 ms
+                # 'aligned' leaves: Rockchip's canceller looks no further than that
+                m2, x2 = np.tile(mic[o:o + 15 * FS], 2), np.tile(spk[o:o + 15 * FS], 2)
                 if ppm: u = Fraction(1000000 + ppm, 1000000); x2 = resample_poly(x2, u.numerator, u.denominator)
                 w = min(len(m2), len(x2)); m2, x2 = m2[:w], x2[:w]; a = w * 2 // 3
                 r = np.concatenate([np.zeros(a), np.tile(t, 3)[:w - a] * active_rms(m2[a:]) * 10 ** .5])
