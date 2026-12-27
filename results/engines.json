@@ -1,0 +1,103 @@
+{
+ "passthrough": {
+  "label": "untouched",
+  "what": "`engines/passthrough.c`",
+  "where": "x86-64"
+ },
+ "openvqe": {
+  "label": "**OpenVQE**",
+  "what": "`src/`",
+  "where": "x86-64"
+ },
+ "speexdsp-fixed": {
+  "label": "SpeexDSP, fixed point",
+  "what": "SpeexDSP",
+  "where": "x86-64"
+ },
+ "speexdsp-float": {
+  "label": "SpeexDSP, float",
+  "what": "SpeexDSP",
+  "where": "x86-64"
+ },
+ "webrtc-nsx": {
+  "label": "WebRTC NS, fixed point",
+  "what": "WebRTC, C cores",
+  "where": "x86-64"
+ },
+ "webrtc-ns": {
+  "label": "WebRTC NS, float",
+  "what": "WebRTC, C cores",
+  "where": "x86-64"
+ },
+ "webrtc-aec": {
+  "label": "WebRTC AEC",
+  "what": "WebRTC, C cores",
+  "where": "x86-64",
+  "set": "`aec_level=0`, chosen on `tune`"
+ },
+ "webrtc-aecm": {
+  "label": "WebRTC AECM",
+  "what": "WebRTC, C cores",
+  "where": "x86-64"
+ },
+ "rnnoise-0.1": {
+  "label": "RNNoise 0.1.1",
+  "what": "RNNoise",
+  "where": "x86-64"
+ },
+ "gtcrn": {
+  "label": "GTCRN",
+  "what": "GTCRN, ONNX Runtime",
+  "where": "x86-64"
+ },
+ "hisi-ev200": {
+  "label": "HiSilicon",
+  "what": "`libhive_ANR.so` 2824cc44…, `libhive_AEC.so` b32b6a22…",
+  "where": "QEMU"
+ },
+ "goke-pnr": {
+  "label": "Goke, one stage ¹",
+  "what": "`libvqe_talkv2.so` 084cb450…",
+  "where": "QEMU",
+  "set": "`pnr` only"
+ },
+ "xm-xm530": {
+  "label": "XM",
+  "what": "`libxmaudio3a.a` 7cf54996…",
+  "where": "QEMU"
+ },
+ "axera-ax620e": {
+  "label": "Axera",
+  "what": "`libax_audio_3a.so` 0b4ceae9…",
+  "where": "QEMU"
+ },
+ "rockchip-anr": {
+  "label": "Rockchip ANR",
+  "what": "`libRKAP_ANR.so` 07666054…",
+  "where": "RV1109"
+ },
+ "rockchip-3a": {
+  "label": "Rockchip 3A ²",
+  "what": "`libRKAP_3A.so` 8a4f605b…",
+  "where": "RV1109",
+  "set": "the SDK's parameter file"
+ },
+ "sigmastar-i6b0": {
+  "label": "SigmaStar",
+  "what": "`libAPC_LINUX.a` dcb76ccb…, `libAEC_LINUX.a` fb2864b6…",
+  "where": "SSC33x",
+  "set": "`anr_speed=2` on `tune`"
+ },
+ "novatek-audlib": {
+  "label": "Novatek ²",
+  "what": "`anr.o` 5e8a42d9…, `aud_aec.o` 164bbc21…",
+  "where": "QEMU",
+  "set": "`nr_db=25`, `filter_len=1024`, `aec_frame=128` on `tune`"
+ },
+ "novatek-audlib-leak0": {
+  "label": "Novatek, no leakage estimate ²",
+  "what": "the same",
+  "where": "QEMU",
+  "set": "and `leak_est=0`"
+ }
+}

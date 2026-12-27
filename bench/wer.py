@@ -2,11 +2,14 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """wer.py [cond,cond...] [engines,...]: words a recogniser gets wrong in each
 engine's 16 kHz test output, against what it hears in the clean clip. Needs
-faster-whisper and a finished bench.py run; keeps transcripts in work/asr."""
-import hashlib, json, os, pathlib, re, sys, wave
+bench/requirements-wer.txt in an environment of its own and a finished
+bench.py run. Keeps transcripts in work/asr. The engines it measured replace
+their rows in results/wer.csv."""
+import csv, hashlib, os, pathlib, re, sys, wave
 import numpy as np
 from faster_whisper import WhisperModel
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+MODEL, REVISION = 'mobiuslabsgmbh/faster-whisper-large-v3-turbo', '0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf'
 conds = (sys.argv[1] if len(sys.argv) > 1 else 'snr-5,snr5').split(',')
 only = sys.argv[2].split(',') if len(sys.argv) > 2 else None
 keep = ROOT / 'work/asr'; keep.mkdir(parents=True, exist_ok=True); model = None
@@ -16,7 +19,7 @@ def hear(p):
     global model
     f = keep / (hashlib.sha256(p.read_bytes()).hexdigest()[:24] + '.txt')
     if not f.exists():
-        model = model or WhisperModel('large-v3-turbo', device=os.environ.get('ASR_DEVICE', 'cpu'), compute_type='int8', cpu_threads=6)
+        model = model or WhisperModel(MODEL, revision=REVISION, device=os.environ.get('ASR_DEVICE', 'cpu'), compute_type='int8', cpu_threads=6)
         s, _ = model.transcribe(pcm(p), language='en', beam_size=1, condition_on_previous_text=False, vad_filter=False)
         f.write_text(' '.join(x.text for x in s))
     return re.sub(r"[^a-z0-9' ]", ' ', f.read_text().lower()).split()
@@ -35,6 +38,11 @@ for c in conds:
     for e in engines:
         out = {k: max((ROOT / 'work/out' / e / 'ns' / c).glob(f'{k}_16000_*.wav'), key=lambda p: p.stat().st_mtime, default=None) for k in clips}
         if None in out.values(): continue
-        res[f'{c} {e}'] = w = 100 * sum(edits(ref[k], hear(out[k])) for k in clips) / n
+        w = 100 * sum(edits(ref[k], hear(out[k])) for k in clips) / n
+        res[e, c] = (n, f'{w:.1f}')
         print(f'{c:6} {e:16} WER {w:5.1f} %  ({n} words)', flush=True)
-json.dump(res, open(ROOT / 'work/wer.json', 'w'), indent=1)
+F = ROOT / 'results/wer.csv'
+old = {(r['engine'], r['cond']): (r['words'], r['wer_pct']) for r in csv.DictReader(F.open())} if F.exists() else {}
+with F.open('w', newline='') as f:
+    w = csv.writer(f, lineterminator='\n'); w.writerow(('engine', 'cond', 'words', 'wer_pct'))
+    w.writerows(k + v for k, v in sorted((old | res).items()))

@@ -1,0 +1,15 @@
+engine,cond,words,wer_pct
+goke-pnr,snr-5,880,26.8
+goke-pnr,snr5,880,4.5
+gtcrn,snr-5,880,31.2
+gtcrn,snr5,880,6.0
+hisi-ev200,snr-5,880,28.6
+hisi-ev200,snr5,880,4.4
+passthrough,snr-5,880,20.9
+passthrough,snr5,880,3.3
+rnnoise-0.1,snr-5,880,42.5
+rnnoise-0.1,snr5,880,5.7
+speexdsp-fixed,snr-5,880,24.4
+speexdsp-fixed,snr5,880,4.1
+webrtc-nsx,snr-5,880,23.1
+webrtc-nsx,snr5,880,3.4

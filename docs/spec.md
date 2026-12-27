@@ -1,0 +1,58 @@
+# Specification
+
+What OpenVQE has to do, and the command that shows whether it does. A
+requirement without a command is not one.
+
+**Everything runs from files.** No result may depend on a live microphone,
+speaker or room. A figure is published only if its inputs, settings and script
+are in this repository; the exception, vendor libraries, is marked in the table
+of engines.
+
+## What it is
+
+| | |
+|---|---|
+| Interface | C99, `include/openvqe.h`; the caller gives the memory, nothing is allocated |
+| Input | one microphone, one speaker reference, 16-bit mono, 8 or 16 kHz |
+| Block | 8 ms; the output is one block later than the input |
+| Targets | Cortex-A7 and up with NEON; ARM926, ARM1176 and MIPS without floating point |
+| Licence | BSD-3-Clause; written from papers and open code, nothing from a vendor binary |
+
+## Requirements
+
+"Reference" is HiSilicon's engine, the best documented one we had to replace.
+"Not worse" means the 95 % interval of the clip by clip difference
+(`bench/compare.py`) includes zero or favours us.
+
+| | Requirement | Shown by | Now |
+|---|---|---|---|
+| E1 | Echo removed and echo rating not worse than the reference, raw and aligned | `reproduce.sh openvqe` | met |
+| E2 | Talker ESTOI not worse than the reference at 0 and 10 dB | the same | met |
+| E3 | Raw within 1 dB of aligned: it finds the delay, up to 600 ms | the same | met |
+| E4 | Follows a delay that changes | `ctest -R engine` | met |
+| E5 | Echo removed, aligned, not worse than any vendor's | the same as E1 | **not met**: Rockchip removes 11 dB more; level with the others |
+| N1 | DNSMOS overall and ESTOI not worse than the reference, at every level | `reproduce.sh openvqe` | **not met**: DNSMOS is, ESTOI is 0.01 to 0.02 lower |
+| N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not measured |
+| C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | **not met**: 3.1 against 1.8 % |
+| C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | met, just: 7.5 against 7.6 % |
+| S1 | Code and tables under 261 KB, what the reference takes | `size libopenvqe_core.a` | met: 15 KB |
+| R1 | Silence, full scale and a missing reference do no harm | `ctest -R engine` | met |
+| R2 | Builds and passes on x86-64, Cortex-A7, ARM926 and MIPS | CI | met |
+| P1 | A clean clone gives the published scores | `reproduce.sh`, in CI | met |
+| P2 | The results page is what `results/` says | `report.py --check`, in CI | met |
+| F1 | High-pass filter | | not written |
+| F2 | Gain control and limiter | | not written |
+| F3 | Fixed-point build, the same output on every target | | not written |
+| F4 | 48 kHz | | not written, not measured for any engine |
+| M1 | Scores for gain control, high-pass, convergence time, delay drift and the whole chain | | not written |
+| M2 | Compressed size in a firmware image, for each engine | | not measured |
+
+## How a change is judged
+
+1. Choose settings on `dev` (`bench/tune.json` holds the ones tried).
+2. Freeze them, then score `test` once and replace the engine's rows with
+   `bench/report.py --add`.
+3. Never choose anything by looking at `test`.
+
+`dev` and `test` share no recording. Where `test` was looked at before a rule
+existed here, the page says which split a setting came from.

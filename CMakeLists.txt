@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 option(OVQ_STATIC "link engines statically, to copy onto a camera" OFF)
 if(OVQ_STATIC)
-  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
+  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static -s")
 endif()
 add_compile_options(-ffunction-sections -fdata-sections)
 add_link_options(-Wl,--gc-sections)
@@ -35,6 +35,11 @@ target_include_directories(openvqe_core PUBLIC include PRIVATE src)
 target_compile_options(openvqe_core PRIVATE -Wall -Wextra -ffast-math)
 engine(openvqe ${E}/openvqe.c)
 target_link_libraries(openvqe PRIVATE openvqe_core m)
+# the same with its constants open to the environment, for bench/tune.json
+engine(openvqe_tune ${E}/openvqe.c src/openvqe.c src/fft.c)
+target_include_directories(openvqe_tune PRIVATE include src)
+target_compile_definitions(openvqe_tune PRIVATE OVQ_TUNE)
+target_compile_options(openvqe_tune PRIVATE -ffast-math)
 
 # --- SpeexDSP, float and fixed ---
 file(WRITE ${CMAKE_BINARY_DIR}/speex/speexdsp_config_types.h

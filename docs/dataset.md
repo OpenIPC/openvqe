@@ -1,6 +1,6 @@
 # Dataset
 
-`bench/dataset.tsv` pins 204 clips by commit and SHA-256. Nothing is re-hosted;
+`bench/dataset.tsv` pins 324 files by commit and SHA-256. Nothing is re-hosted;
 `fetch_data.py` takes them from the Microsoft repositories below.
 
 | Set | Clips | Source |
