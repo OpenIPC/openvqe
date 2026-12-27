@@ -6,8 +6,9 @@
  *   filter  a partitioned frequency-domain Kalman filter (Enzner & Vary 2006)
  *           subtracts the echo; it needs no double-talk detector
  *   gain    one spectral gain takes off steady noise (Gerkmann & Hendriks
- *           2012) and the echo the filter leaves, by decision-directed
- *           Wiener filtering (Ephraim & Malah 1984) */
+ *           2012) and the echo the filter leaves. Its prior SNR is decision-
+ *           directed (Ephraim & Malah 1984); noise gets their log-spectral
+ *           gain (1985), echo a Wiener gain */
 #include "openvqe.h"
 #include "fft.h"
 #include <math.h>
@@ -31,7 +32,7 @@ struct OpenVqe {
     int h, k;                  /* block, bins */
     int parts, delays;         /* filter partitions; delays searched, in blocks */
     float win[OVQ_NMAX];
-    float gd, gn2, ge2;
+    float gn2, ge2;
     /* speaker history, in blocks */
     float *far;                /* (delays + 2) blocks */
     int farat;
@@ -265,8 +266,28 @@ static void residual(OpenVqe *v, const cpx *D, const cpx *E, const cpx *Y) {
     }
 }
 
-static void suppress(OpenVqe *v, cpx *E, int echo) {
-    const float prior = T("PRIOR", 31.6f), dd = T("DD", .96f), nup = T("NUP", .2f), bias = T("NBIAS", 1.f), lowb = T("LOWB", 3.f); /* 15 dB: the speech expected where there is any */
+/* Good to 1 part in 10^5 and free of library calls, so that the loops below
+ * become vectors. x > 0; for expn, 0 <= x < 80. */
+static inline float isqrt(float x) { /* 1 / sqrt(x) */
+    union { float f; int32_t i; } u = {x};
+    u.i = 0x5f375a86 - (u.i >> 1);
+    u.f *= 1.5f - .5f * x * u.f * u.f;
+    u.f *= 1.5f - .5f * x * u.f * u.f;
+    return u.f * (1.5f - .5f * x * u.f * u.f);
+}
+static inline float expn(float x) { /* exp(-x) */
+    const float t = 127.f - x * 1.44269504f;
+    const int32_t n = (int32_t)t;
+    const float f = t - (float)n;
+    union { int32_t i; float f; } u = {n * (1 << 23)};
+    return u.f * (1.f + f * (.69314718f + f * (.24015361f + f * (.05582632f + f * (.00898934f + f * .00187758f)))));
+}
+
+static void learn_noise(OpenVqe *v, const float *restrict p, const float *restrict r, int echo) {
+    /* prior: the speech expected where there is any, 10 dB over the noise */
+    const float prior = T("PRIOR", 10.f), up = T("NUP", .2f), lowb = T("LOWB", 3.f), part = prior / (1.f + prior);
+    const int K = v->k;
+    float *restrict noise = v->noise, *restrict spp = v->spp;
     v->blocks++;
     /* Until the echo is known, what the microphone hears may be echo and not
      * noise. It is learnt as noise all the same, since there may be no echo;
@@ -274,31 +295,50 @@ static void suppress(OpenVqe *v, cpx *E, int echo) {
      * the least of a varying power lies below its mean. */
     const int learnt = echo && !v->known;
     v->known |= echo && v->blocks >= 16;
-    for (int k = 0; k < v->k; k++) {
-        const float p = pw(E[k]) + EPS;
-        const float r = echo ? v->res[k] : 0;
-        if (v->c.aec && (!v->known || learnt)) {
-            v->slow[k] += (v->blocks < 4 ? 1.f / (float)v->blocks : .2f) * (p - v->slow[k]);
-            if (v->blocks == 4 || (v->blocks > 4 && v->slow[k] < v->low[k])) v->low[k] = v->slow[k];
-            const float quiet = lowb * v->low[k];
-            if (v->known && quiet < v->noise[k]) v->noise[k] = quiet;
-        }
-        if (v->blocks < 16) v->noise[k] += (p - v->noise[k]) / (float)v->blocks;
-        else if (r < .5f * v->noise[k]) {
-            const float g = p / (v->noise[k] + EPS), z = g * (prior / (1.f + prior));
-            const float pr = 1.f / (1.f + (1.f + prior) * expf(-(z < 50.f ? z : 50.f)));
-            v->spp[k] += .1f * (pr - v->spp[k]);
-            const float q = v->spp[k] > .99f && pr > .99f ? .99f : pr;
-            v->noise[k] += nup * (q * v->noise[k] + (1.f - q) * p - v->noise[k]);
-        }
-        const float n = v->c.ns ? bias * v->noise[k] : 0, bad = n + r + EPS;
-        const float post = p / bad - 1.f, xi = dd * v->clean[k] / bad + (1.f - dd) * (post > 0 ? post : 0);
-        float g = xi / (1.f + xi);
-        v->clean[k] = g * g * p;
+    if (v->c.aec && (!v->known || learnt)) for (int k = 0; k < K; k++) {
+        v->slow[k] += (v->blocks < 4 ? 1.f / (float)v->blocks : .2f) * (p[k] - v->slow[k]);
+        if (v->blocks == 4 || (v->blocks > 4 && v->slow[k] < v->low[k])) v->low[k] = v->slow[k];
+        const float quiet = lowb * v->low[k];
+        if (v->known && quiet < noise[k]) noise[k] = quiet;
+    }
+    if (v->blocks < 16) {
+        const float a = 1.f / (float)v->blocks;
+        for (int k = 0; k < K; k++) noise[k] += a * (p[k] - noise[k]);
+    } else for (int k = 0; k < K; k++) {
+        /* only where the echo does not cover the noise */
+        const float n = noise[k], a = r[k] < .5f * n ? 1.f : 0.f;
+        const float z = p[k] / (n + EPS) * part, zz = z < 50.f ? z : 50.f;
+        const float pr = 1.f / (1.f + (1.f + prior) * expn(zz)), sp = spp[k] + a * .1f * (pr - spp[k]);
+        const float m = sp < pr ? sp : pr, q = m > .99f ? .99f : pr; /* never sure for long */
+        spp[k] = sp;
+        noise[k] = n + a * up * (1.f - q) * (p[k] - n);
+    }
+}
+
+static void suppress(OpenVqe *v, cpx *restrict E, int echo) {
+    const float dd = T("DD", .96f), gn2 = v->gn2, ge2 = v->ge2, ns = v->c.ns ? 1.f : 0.f;
+    const float lsa = .5614595f * T("LSA", 1.f);
+    /* with nothing to do the signal passes */
+    const float least = v->c.ns || echo ? 0.f : 1.f;
+    const int K = v->k;
+    float p[KMAX], none[KMAX] = {0}, *restrict clean = v->clean;
+    const float *restrict r = echo ? v->res : none, *restrict noise = v->noise;
+    for (int k = 0; k < K; k++) p[k] = E[k].r * E[k].r + E[k].i * E[k].i + EPS;
+    learn_noise(v, p, r, echo);
+    for (int k = 0; k < K; k++) {
+        const float n = ns * noise[k], bad = n + r[k] + EPS, w = 1.f / bad;
+        const float post = p[k] * w, over = post > 1.f ? post - 1.f : 0.f;
+        const float xi = dd * clean[k] * w + (1.f - dd) * over, g = xi / (1.f + xi);
+        /* The gain that is best for the logarithm of the spectrum (Ephraim &
+         * Malah 1985) is g exp(E1(nu) / 2). exp(E1(nu)) is 1 + .5615 / nu near
+         * both ends; the cubic makes it good to .01 dB between them. It keeps
+         * more of weak speech than g does. The echo's share gets g alone. */
+        const float gp = g * post, nu = gp < 50.f ? gp : 50.f, c = 1.f + nu * (.80552895f + nu * (.226141f + nu * .26510366f));
+        const float kept = g * (g + lsa * n * w / (post * c)), g2 = kept < 1.f ? kept : 1.f;
+        clean[k] = g2 * p[k];
         /* what stays: noise by its floor, echo by its own but not under the noise */
-        float fl = (v->gn2 * (v->c.ns ? n : v->noise[k]) + v->ge2 * r) / (v->noise[k] + r + EPS);
-        if (!v->c.ns && !echo) fl = 1.f;
-        const float gg = g * g > fl ? g : sqrtf(fl < 1.f ? fl : 1.f);
+        const float f = (gn2 * noise[k] + ge2 * r[k]) / (noise[k] + r[k] + EPS), fl = f > least ? f : least;
+        const float x = g2 > fl ? g2 : fl, y = x < 1.f ? x : 1.f, gg = y * isqrt(y);
         E[k].r *= gg; E[k].i *= gg;
     }
 }
