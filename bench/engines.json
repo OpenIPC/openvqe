@@ -8,5 +8,6 @@
   "webrtc-aec":      {"cmd": ["{build}/webrtc"], "aec": ["aec=aec", "aec_level=0", "ns=0"]},
   "webrtc-aecm":     {"cmd": ["{build}/webrtc"], "aec": ["aec=aecm", "ns=0"]},
   "rnnoise-0.1":     {"cmd": ["{build}/rnnoise01"], "ns": []},
-  "gtcrn":           {"cmd": ["{python}", "{root}/engines/gtcrn.py"], "ns": []}
+  "gtcrn":           {"cmd": ["{python}", "{root}/engines/gtcrn.py"], "ns": []},
+  "gtcrn-16bit":     {"cmd": ["{build}/gtcrn"], "ns": []}
 }
