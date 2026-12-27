@@ -307,7 +307,7 @@ static void learn_noise(OpenVqe *v, const float *restrict p, const float *restri
     const float prior = T("PRIOR", 10.f), up = T("NUP", .2f), lowb = T("LOWB", 3.f), part = prior / (1.f + prior);
     const int K = v->k;
     float *restrict noise = v->noise, *restrict spp = v->spp;
-    v->blocks++;
+    v->blocks += v->blocks < 1000; /* only the start matters; an int lasts 199 days */
     /* Until the echo is known, what the microphone hears may be echo and not
      * noise. It is learnt as noise all the same, since there may be no echo;
      * once there is, only the quietest it has been counts, times LOWB, as
@@ -390,7 +390,8 @@ static void level(OpenVqe *v, float *o) {
     e /= (float)h;
     /* the mean power of speech, over some 0.8 s of it */
     if (v->talk && e > 1e-8f) {
-        v->level += (++v->heard == 1 ? 1.f : .01f) * (e - v->level);
+        v->level += (v->heard ? .01f : 1.f) * (e - v->level);
+        v->heard += v->heard < 1000;
     }
     const float was = v->gain;
     float want = v->heard < 6 ? was : sqrtf(v->target / (v->level + EPS));

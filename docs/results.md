@@ -19,7 +19,8 @@ to reach, [method.md](method.md) what the scores mean.
   engines score far higher. RNNoise needs 17 to 32 % of a core, **GTCRN, written
   by hand in 16 bits, 6 to 11 %**, with the better scores of the two.
 - **Gain: OpenVQE brings near and distant talkers to one level, as far as its
-  24 dB reach, and brings the room up less than the others.** SpeexDSP holds the
+  24 dB reach, and brings the room up less than HiSilicon's or
+  SpeexDSP's.** SpeexDSP holds the
   level as well, HiSilicon's to 0.6 dB. WebRTC's takes a quarter of the CPU, but
   leaves a distant talker 5 to 14 dB quieter than a near one. In the seconds
   after a shout OpenVQE is still 3 dB too loud.
