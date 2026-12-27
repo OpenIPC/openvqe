@@ -77,9 +77,16 @@ def tables():
                 if any(k[0] == task and k[1] == e for k in d):
                     o.append(f'| {label(e)} | ' + ' | '.join(f'{np.median(d[task, e, c, "16000"]):.1f} %' if (task, e, c, '16000') in d else '' for c in chips) + ' |')
             t['cpu-' + task] = o
-    o = ['| Engine | 5 dB | −5 dB |', '|---|---|---|']; w = {(r['engine'], r['cond']): r['wer_pct'] for r in csv.DictReader(open(ROOT / 'results/wer.csv'))}
+    w = collections.defaultdict(dict)
+    for r in csv.DictReader(open(ROOT / 'results/wer.csv')): w[r['engine'], r['cond']][r['clip']] = (int(r['words']), int(r['errors']))
+    rng = np.random.default_rng(0)
+    def lost(e, c):
+        a = np.array([w[e, c][k] + (w[e, c][k][1] - w['passthrough', c][k][1],) for k in sorted(w[e, c])])
+        x = a[rng.integers(0, len(a), (4000, len(a)))].sum(1); lo, hi = np.percentile(100 * x[:, 2] / x[:, 0], [2.5, 97.5])
+        return f'{100 * a[:, 1].sum() / a[:, 0].sum():.1f} %' + ('' if e == 'passthrough' else f' ({lo:+.1f} to {hi:+.1f})')
+    o = ['| Engine | 5 dB | −5 dB |', '|---|---|---|']
     for e in names:
-        if (e, 'snr5') in w: o.append(f'| {label(e)} | {w[e, "snr5"]} % | {w[e, "snr-5"]} % |')
+        if (e, 'snr5') in w: o.append(f'| {label(e)} | {lost(e, "snr5")} | {lost(e, "snr-5")} |')
     t['words'] = o
     o = ['| What | Code and constants | In a compressed image |', '|---|---|---|']
     for r in csv.DictReader(open(ROOT / 'results/size.csv')): o.append(f'| {SIZES[r["engine"]]} | {int(r["code_bytes"]) / 1000:.0f} KB | {int(r["squashfs_bytes"]) / 1000:.0f} KB |')

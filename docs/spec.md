@@ -33,7 +33,7 @@ of engines.
 | E5 | Echo removed, aligned, not worse than any vendor's | the same as E1 | borderline: Rockchip averages 11 dB more, just inside the error of 16 clips; level with the others |
 | E6 | Playback from the first sample is not learnt as background noise, and silence does not move the delay | `ctest -R engine` | met |
 | N1 | DNSMOS overall and ESTOI not worse than the reference, at every level | `reproduce.sh openvqe` | **not met**: DNSMOS is, ESTOI is 0.01 to 0.02 lower |
-| N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not measured |
+| N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not shown: 2 points above it at both levels, within the error of 32 clips |
 | C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | **not met**: 3.0 against 1.8 % |
 | C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | level: both 7.6 % |
 | S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 18 KB; its noise library alone is 22 KB |

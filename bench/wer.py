@@ -30,19 +30,20 @@ def edits(a, b):
         for j, y in enumerate(b, 1): p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (x != y))
     return d[-1]
 clips = sorted(p.stem.split('_')[0] for p in (ROOT / 'work/cases/test/ns/snr5').glob('*_16000.ref.wav'))
-engines = only or sorted(p.name for p in (ROOT / 'work/out').iterdir() if (p / 'ns').is_dir())
+engines = only or sorted(p.name for p in (ROOT / 'work/out/test').iterdir() if (p / 'ns').is_dir())
 res = {}
 for c in conds:
     ref = {k: hear(ROOT / f'work/cases/test/ns/{c}/{k}_16000.ref.wav') for k in clips}
     n = sum(map(len, ref.values()))
     for e in engines:
-        out = {k: max((ROOT / 'work/out' / e / 'ns' / c).glob(f'{k}_16000_*.wav'), key=lambda p: p.stat().st_mtime, default=None) for k in clips}
+        out = {k: max((ROOT / 'work/out/test' / e / 'ns' / c).glob(f'{k}_16000_*.wav'), key=lambda p: p.stat().st_mtime, default=None) for k in clips}
         if None in out.values(): continue
-        w = 100 * sum(edits(ref[k], hear(out[k])) for k in clips) / n
-        res[e, c] = (n, f'{w:.1f}')
+        err = {k: edits(ref[k], hear(out[k])) for k in clips}; w = 100 * sum(err.values()) / n
+        res |= {(e, c, k): (len(ref[k]), err[k]) for k in clips}
         print(f'{c:6} {e:16} WER {w:5.1f} %  ({n} words)', flush=True)
 F = ROOT / 'results/wer.csv'
-old = {(r['engine'], r['cond']): (r['words'], r['wer_pct']) for r in csv.DictReader(F.open())} if F.exists() else {}
+old = {(r['engine'], r['cond'], r['clip']): (r['words'], r['errors']) for r in csv.DictReader(F.open())} if F.exists() else {}
 with F.open('w', newline='') as f:
-    w = csv.writer(f, lineterminator='\n'); w.writerow(('engine', 'cond', 'words', 'wer_pct'))
-    w.writerows(k + v for k, v in sorted((old | res).items()))
+    w = csv.writer(f, lineterminator='\n'); w.writerow(('engine', 'cond', 'clip', 'words', 'errors'))
+    done = {k[:2] for k in res}  # an engine heard again loses all its old clips
+    w.writerows(k + v for k, v in sorted(({k: v for k, v in old.items() if k[:2] not in done} | res).items()))

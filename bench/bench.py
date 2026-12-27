@@ -187,7 +187,8 @@ def job(a):
     return r
 
 def run_case(name, eng, words, c, cid):
-    d = ROOT / 'work/out' / name / c['task'] / c['cond']; d.mkdir(parents=True, exist_ok=True)
+    split = pathlib.Path(c['near']).relative_to(ROOT / 'work/cases').parts[0]  # clip numbers repeat between splits
+    d = ROOT / 'work/out' / split / name / c['task'] / c['cond']; d.mkdir(parents=True, exist_ok=True)
     out, st = d / f"{c['clip']}_{c['rate']}_{cid}.wav", d / f'{cid}.stats'
     cmd = words + ['--near', c['near'], '--out', str(out), '--stats', str(st)]
     if 'far' in c: cmd += ['--far', c['far']]
