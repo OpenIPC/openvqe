@@ -22,7 +22,7 @@ def squash(files):
         subprocess.run(['mksquashfs', d, o, '-comp', 'xz', '-b', '128K', '-noappend', '-no-progress', '-quiet', '-all-root', '-all-time', '0', '-mkfs-time', '0', '-nopad'], check=True, stdout=subprocess.DEVNULL)
         return o.stat().st_size
 base = build / 'passthrough'; rows = {}
-for e in ('openvqe', 'speexdsp-fixed', 'speexdsp-float', 'webrtc', 'rnnoise01'):
+for e in ('openvqe', 'speexdsp-fixed', 'speexdsp-float', 'webrtc', 'rnnoise01', 'gtcrn'):
     p = build / e; rows[e] = (loaded(p) - loaded(base), squash([base, p]) - squash([base]))
 for x in a:
     n, l = x.split('=', 1); l = l.split(','); rows[n] = (sum(map(loaded, l)), squash([base, *l]) - squash([base]))

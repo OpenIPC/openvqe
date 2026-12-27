@@ -12,7 +12,7 @@ the held-out set, so everybody times the same samples. cpu_pct is process time o
 length, on one core. A registry entry may carry
   "board": {"files": [...], "cmd": "ENV=x ./binary"}
 for an engine that is more than one static binary."""
-import argparse, csv, io, json, pathlib, shlex, subprocess, sys, tarfile
+import argparse, csv, io, json, os, pathlib, shlex, subprocess, sys, tarfile
 import numpy as np
 from scipy.io import wavfile
 from scipy.signal import resample_poly
@@ -28,7 +28,9 @@ def clips():
     mix = [c for c in cases if c['cond'] == 'mix-ser10'][0]
     mic, far = bench.load(mix['near']), bench.load(mix['far']); a = len(mic) // 2 - s // 2
     for r in (8000, 16000):
-        for n, x in (('n', ns), ('m', mic[a:a + s]), ('f', far[a:a + s])): bench.save(d / f'{n}{r // 1000}.wav', x, r)
+        for n, x in (('n', ns), ('m', mic[a:a + s]), ('f', far[a:a + s])):
+            t = d / f'{n}{r // 1000}.{os.getpid()}'  # several boards may be timed at once
+            bench.save(t, x, r); t.replace(d / f'{n}{r // 1000}.wav')
     return sorted(d.glob('*.wav'))
 
 def main():

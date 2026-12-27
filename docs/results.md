@@ -15,8 +15,9 @@ to reach, [method.md](method.md) what the scores mean.
 - **Noise: OpenVQE keeps talkers a little clearer than HiSilicon's engine at
   every level** (0.005 to 0.013 of ESTOI, small but beyond the error), with a
   DNSMOS as good or better, for 1.1 instead of 1.8 % of the same core. No vendor
-  is clearly ahead of plain SpeexDSP. RNNoise and GTCRN score far higher;
-  RNNoise needs 17 to 32 % of a core.
+  is clearly ahead of plain SpeexDSP. The two neural
+  engines score far higher. RNNoise needs 17 to 32 % of a core, **GTCRN, written
+  by hand in 16 bits, 6 to 11 %**, with the better scores of the two.
 - **No engine tested helped a speech recogniser.** It made the fewest mistakes
   on untouched sound.
 
@@ -35,6 +36,7 @@ DNSMOS overall / ESTOI on 32 held-out clips. Higher is better.
 | WebRTC NS, float | 1.67 / 0.46 | 2.46 / 0.70 | 2.82 / 0.86 | 2.45 / 0.70 |
 | RNNoise 0.1.1 | 2.08 / 0.49 | 2.65 / 0.76 | 3.04 / 0.92 | 2.61 / 0.77 |
 | GTCRN | 2.39 / 0.60 | 2.90 / 0.82 | 3.21 / 0.92 | 2.76 / 0.79 |
+| GTCRN, 16-bit C | 2.39 / 0.60 | 2.90 / 0.82 | 3.22 / 0.92 | 2.76 / 0.79 |
 | HiSilicon | 1.67 / 0.47 | 2.41 / 0.72 | 2.90 / 0.89 | 2.36 / 0.72 |
 | Goke, one stage ¹ | 1.66 / 0.44 | 2.42 / 0.67 | 2.87 / 0.83 | 2.40 / 0.67 |
 | XM | 1.68 / 0.46 | 2.47 / 0.70 | 2.83 / 0.86 | 2.46 / 0.70 |
@@ -107,6 +109,7 @@ Noise reduction:
 | WebRTC NS, fixed point | 1.3 % | 2.2 % | 2.4 % | 2.4 % | 2.2 % |
 | WebRTC NS, float | 4.2 % | 7.1 % | 9.8 % | 7.8 % | 7.2 % |
 | RNNoise 0.1.1 | 17.3 % | 28.9 % | 29.1 % | 32.2 % | 28.4 % |
+| GTCRN, 16-bit C | 5.6 % | 9.8 % | 7.8 % | 10.8 % | 8.6 % |
 | HiSilicon |  | 1.8 % |  |  |  |
 | Rockchip ANR | 0.9 % |  |  |  |  |
 | SigmaStar |  |  |  | 2.8 % |  |
@@ -131,7 +134,8 @@ Echo cancellation:
 | HiSilicon, for Hi3516AV300 |  |  |  |  | 7.6 % |
 <!-- /cpu-aec -->
 
-GTCRN runs here through ONNX Runtime only, so it has no figure for a camera.
+GTCRN's row is the hand-written version, [gtcrn.md](gtcrn.md). C generated from
+the same network took 96 % of the Hi3516EV300.
 
 ## Size
 
@@ -152,6 +156,7 @@ Vendor libraries count whole, including stages we did not use.
 | Axera, whole library | 182 KB | 92 KB |
 | Goke, whole library | 187 KB | 90 KB |
 | Rockchip 3A, whole library | 66 KB | 30 KB |
+| GTCRN, 16-bit C | 130 KB | 110 KB |
 <!-- /size -->
 
 ## What was run
@@ -173,6 +178,7 @@ from `results/scores.csv` but not rerun from here.
 | WebRTC AECM | WebRTC, C cores | x86-64 | defaults |
 | RNNoise 0.1.1 | RNNoise | x86-64 | defaults |
 | GTCRN | GTCRN, ONNX Runtime | x86-64 | defaults |
+| GTCRN, 16-bit C | `engines/gtcrn_net.h`, the same weights | x86-64 | defaults |
 | HiSilicon | `libhive_ANR.so` 2824cc44…, `libhive_AEC.so` b32b6a22… | QEMU | defaults |
 | Goke, one stage ¹ | `libvqe_talkv2.so` 084cb450… | QEMU | `pnr` only |
 | XM | `libxmaudio3a.a` 7cf54996… | QEMU | defaults |

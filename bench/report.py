@@ -14,7 +14,7 @@ SCORES, CPU, PAGE = ROOT / 'results/scores.csv', ROOT / 'results/cpu.csv', ROOT 
 KEY = ('engine', 'task', 'cond', 'rate', 'clip')
 VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle')
 SIZES = {'openvqe': '**OpenVQE**, noise and echo', 'speexdsp-fixed': 'SpeexDSP, fixed point, noise and echo', 'speexdsp-float': 'SpeexDSP, float, noise and echo',
-         'webrtc': 'WebRTC NS, NSX, AEC and AECM', 'rnnoise01': 'RNNoise 0.1.1', 'hisi-noise': 'HiSilicon, noise', 'hisi-echo': 'HiSilicon, echo',
+         'webrtc': 'WebRTC NS, NSX, AEC and AECM', 'rnnoise01': 'RNNoise 0.1.1', 'gtcrn': 'GTCRN, 16-bit C', 'hisi-noise': 'HiSilicon, noise', 'hisi-echo': 'HiSilicon, echo',
          'axera': 'Axera, whole library', 'goke-talkv2': 'Goke, whole library', 'rockchip-3a': 'Rockchip 3A, whole library'}
 # mean over a condition; one clip may move by more
 TOL = {'ovrl': .03, 'sig': .03, 'bak': .03, 'pesq': .03, 'estoi': .005, 'sisdr': .2, 'delay_ms': 1, 'echo_mos': .1, 'deg_mos': .1, 'erle': .3}

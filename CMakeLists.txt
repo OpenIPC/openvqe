@@ -106,12 +106,11 @@ if(OVQ_NEON)
   target_compile_definitions(webrtc PRIVATE WEBRTC_HAS_NEON)
 endif()
 
-# --- GTCRN as generated C, when it has been generated (docs/gtcrn.md) ---
-if(EXISTS ${D}/gtcrn_c/gtcrn_net.c)
-  engine(gtcrn_c ${E}/gtcrn.c ${D}/gtcrn_c/gtcrn_net.c ${SPX}/kiss_fft.c ${SPX}/kiss_fftr.c)
-  target_include_directories(gtcrn_c PRIVATE ${SPXI})
-  target_compile_definitions(gtcrn_c PRIVATE EXPORT= FLOATING_POINT)
-endif()
+# --- GTCRN by hand, docs/gtcrn.md ---
+engine(gtcrn ${E}/gtcrn.c ${SPX}/kiss_fft.c ${SPX}/kiss_fftr.c)
+target_include_directories(gtcrn PRIVATE ${SPXI})
+target_compile_definitions(gtcrn PRIVATE EXPORT= FLOATING_POINT)
+target_compile_options(gtcrn PRIVATE -ffast-math)
 
 # --- tests ---
 enable_testing()
@@ -134,6 +133,7 @@ foreach(r 8000 16000)
   smoke(openvqe-ns-${r} openvqe --rate ${r} --expect noise=6)
   smoke(openvqe-aec-${r} openvqe --rate ${r} --expect echo=6 --set ns=0 --set aec=1)
 endforeach()
+smoke(gtcrn gtcrn --rate 16000 --expect noise=10)
 foreach(r 8000 16000)
   foreach(k float fixed)
     smoke(speex-ns-${k}-${r} speexdsp-${k} --rate ${r} --expect noise=6 --set ns=1 --set aec=0)

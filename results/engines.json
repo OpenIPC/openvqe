@@ -50,6 +50,11 @@
   "what": "GTCRN, ONNX Runtime",
   "where": "x86-64"
  },
+ "gtcrn-16bit": {
+  "label": "GTCRN, 16-bit C",
+  "what": "`engines/gtcrn_net.h`, the same weights",
+  "where": "x86-64"
+ },
  "hisi-ev200": {
   "label": "HiSilicon",
   "what": "`libhive_ANR.so` 2824cc44…, `libhive_AEC.so` b32b6a22…",
