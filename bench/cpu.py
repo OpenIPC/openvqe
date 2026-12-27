@@ -48,7 +48,7 @@ def main():
         elif len(e['cmd']) == 1 and e['cmd'][0].startswith('{build}/'):
             b = pathlib.Path(a.build) / e['cmd'][0][8:]; files[b.name] = b; cmd = './' + b.name
         else: print(f'{name}: no build for a camera, skipped', file=sys.stderr); continue
-        for t in ('ns', 'aec'):
+        for t in ('ns', 'aec', 'agc'):
             if t in e: todo += [(name, t, r, cmd, e[t]) for r in (8, 16)]
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode='w') as t:
@@ -59,7 +59,7 @@ def main():
     try:
         sh = ['echo 1000 > /proc/self/oom_score_adj', f'cd {d}', 'cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null || echo 0']
         for i, (name, t, r, cmd, kv) in enumerate(todo):
-            io_ = f'--near n{r}.wav' if t == 'ns' else f'--near m{r}.wav --far f{r}.wav'
+            io_ = f'--near n{r}.wav' if t != 'aec' else f'--near m{r}.wav --far f{r}.wav'
             sh.append(f'for p in 1 2 3; do rm -f s; {cmd} {io_} --out o.wav --stats s ' + ' '.join('--set ' + shlex.quote(k) for k in kv) + f' >/dev/null 2>&1; echo "{i} $p $(cat s 2>/dev/null)"; done')
         out = subprocess.run(on + ['\n'.join(sh)], capture_output=True, text=True).stdout.splitlines()
     finally: subprocess.run(on + [f'rm -r {d}'])

@@ -6,7 +6,7 @@ chip vendor, or not at all. OpenVQE asks whether one open, configurable engine
 can replace them, and measures the answer before writing it.
 
 **Status: the benchmark works and has [first results](docs/results.md), vendor
-engines included; the engine does echo and noise, and has
+engines included; the engine does echo, noise and gain, and has
 [a list of what it still lacks](docs/spec.md).** The bench runs existing engines
 on the same clips and scores them. Ideas, corrections to
 the method and new engines are welcome as issues and pull requests.
@@ -38,7 +38,7 @@ Scores are kept in `work/`, so a second run only does what changed.
 
 | Path | |
 |---|---|
-| `include/openvqe.h`, `src/` | the engine: echo cancellation and noise reduction, 8 and 16 kHz, floating point |
+| `include/openvqe.h`, `src/` | the engine: echo cancellation, noise reduction, high-pass and gain control, 8 and 16 kHz, floating point |
 | `engines/` | SpeexDSP, WebRTC (NS, AEC, AECM, AGC), RNNoise, GTCRN and a passthrough, one program each |
 | `bench/` | dataset list, test cases, scores, report |
 | `results/` | every published figure as data; the tables are generated from it |

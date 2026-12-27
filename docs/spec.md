@@ -14,7 +14,7 @@ of engines.
 |---|---|
 | Interface | C99, `include/openvqe.h`; the caller gives the memory, nothing is allocated |
 | Input | one microphone, one speaker reference, 16-bit mono, 8 or 16 kHz |
-| Block | 8 ms; the output is one block later than the input |
+| Block | 8 ms; the output is one block later than the input, 2 ms more with gain control |
 | Targets | Cortex-A7 and up with NEON; ARM926, ARM1176 and MIPS without floating point |
 | Licence | BSD-3-Clause; written from papers and open code, nothing from a vendor binary |
 
@@ -36,16 +36,18 @@ of engines.
 | N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not shown: 1.6 points above it at 5 dB, 0.3 below at −5 dB, both within the error of 32 clips |
 | C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.1 against 1.8 % |
 | C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | met: 5.3 against 7.6 % |
-| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 23 KB against 51 KB |
+| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 25 KB with gain control, against 51 KB |
 | R1 | Silence, full scale and a missing reference do no harm | `ctest -R engine` | met |
 | R2 | Builds and passes on x86-64, Cortex-A7, ARM926 and MIPS | CI | met |
 | P1 | A clean clone gives the published scores | `reproduce.sh`, in CI | met |
 | P2 | The results page is what `results/` says | `report.py --check`, in CI | met |
-| F1 | High-pass filter | | not written |
-| F2 | Gain control and limiter | | not written |
+| F1 | High-pass takes off 20–80 Hz not less than the reference's, and leaves 300–1000 Hz within 0.1 dB | `reproduce.sh openvqe`, `ctest -R highpass` | met: 18.0 against 11.0 dB |
+| F2 | Gain control holds a steady talker's level closer than the reference's from −36 to −16 dBFS, brings the room up no more, ESTOI not worse | `reproduce.sh openvqe` | met: within 0.1 against 0.6 dB; just after a shout it is further off, 3.0 against 1.5 dB |
+| F5 | No sample over −1 dBFS, from a shout after silence either; a pause does not bring up the room | `ctest -R level` | met |
+| C3 | CPU for gain not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.3 against 1.9 % |
 | F3 | Fixed-point build, the same output on every target | | not written |
 | F4 | 48 kHz | | not written, not measured for any engine |
-| M1 | Scores for gain control, high-pass, convergence time, delay drift and the whole chain | | not written |
+| M1 | Scores for convergence time, delay drift and the whole chain | | not written |
 
 ## How a change is judged
 
@@ -68,6 +70,11 @@ The third time followed a new noise gain and a faster FFT and gain loop. On
 instead of 15, gave 0.015 to 0.021 more ESTOI at 16 kHz, with DNSMOS higher or
 at most 0.02 lower. Each does part of it: `ns LSA=0` and `ns PRIOR=31.6` in
 `bench/tune.json`.
+
+Gain control and high-pass were scored on `test` once. On `dev` a slow, even
+measure of the talker's level (0.8 s) held it best and moved the room least;
+one quicker to follow a louder voice sat 3 dB under its target. HiSilicon's
+speed and target were chosen on `dev` too, the best of six.
 
 `dev` and `test` share no recording. Where `test` was looked at before a rule
 existed here, the page says which split a setting came from.

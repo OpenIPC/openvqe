@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: BSD-3-Clause
- * What the clips do not cover: a delay that jumps, silence, full scale. */
+ * What the clips do not cover: a delay that jumps, silence, full scale, the
+ * filter's curve, how gain moves. */
 #include "openvqe.h"
 #include <math.h>
 #include <stdio.h>
@@ -162,17 +163,113 @@ static void extremes(int rate) {
     free(v);
 }
 
+static double tone(int rate, int hpf, float hz) {
+    OpenVqeConfig c;
+    openvqe_defaults(&c, rate);
+    c.ns = 0; c.hpf_hz = hpf;
+    OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
+    const int h = openvqe_frame(v), n = rate * 2 / h * h;
+    int16_t a[128], o[128];
+    double p = 0, q = 0;
+    for (int i = 0; i < n; i += h) {
+        for (int j = 0; j < h; j++) a[j] = (int16_t)(1000 + 8000 * sin(6.283185307 * hz * (i + j) / rate)); /* and an offset */
+        openvqe_process(v, a, NULL, o);
+        if (i >= n / 2) for (int j = 0; j < h; j++) { p += (a[j] - 1000.) * (a[j] - 1000.); q += (double)o[j] * o[j]; }
+    }
+    free(v);
+    return 10 * log10((q + 1e-9) / p);
+}
+static void highpass(int rate) {
+    static const int cut[] = {80, 150, 500};
+    for (int i = 0; i < 3; i++) {
+        const float f = (float)cut[i];
+        const double low = tone(rate, cut[i], f / 2), at = tone(rate, cut[i], f), up = tone(rate, cut[i], f * 2);
+        printf("%d Hz, high-pass at %d: %.1f dB an octave below, %.1f there, %.2f an octave above\n", rate, cut[i], low, at, up);
+        CHECK(low < -22 && fabs(at + 3) < .3 && fabs(up) < .1, "filter");
+    }
+}
+
+/* a talker, 0.7 s on and 0.3 s off over a quiet room, at db dBFS for secs */
+static double talk(OpenVqe *v, int rate, double db, int secs, int *peak, double *room) {
+    const int h = openvqe_frame(v), n = rate * secs / h * h;
+    const double g = 32768 * pow(10, db / 20);
+    int16_t a[128], o[128];
+    double p = 0, q = 0, z = 0;
+    int np = 0, nq = 0;
+    for (int i = 0; i < n; i += h) {
+        const int on = i % rate < rate * 7 / 10, past = i % rate - rate * 7 / 10;
+        for (int j = 0; j < h; j++) {
+            z = .7 * z + rnd();
+            const double s = g * (on ? 1.24 * z : 0) + 6 * rnd(); /* 1.24: to RMS 1 */
+            a[j] = (int16_t)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
+        }
+        openvqe_process(v, a, NULL, o);
+        for (int j = 0; j < h; j++) if (abs(o[j]) > *peak) *peak = abs(o[j]);
+        if (i < n - 2 * rate) continue;
+        for (int j = 0; j < h; j++) {
+            if (on && i % rate > rate / 10) { p += (double)o[j] * o[j]; np++; }
+            if (past > rate / 10) { q += (double)o[j] * o[j]; nq++; }
+        }
+    }
+    *room = 10 * log10(q / nq + 1e-9) - 90.3;
+    return 10 * log10(p / np + 1e-9) - 90.3;
+}
+static void level(int rate) {
+    OpenVqeConfig c;
+    openvqe_defaults(&c, rate);
+    c.ns = 0; c.agc = 1;
+    static const double in[] = {-60, -40, -26, -12};
+    double room;
+    for (int i = 0; i < 4; i++) {
+        OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
+        int peak = 0;
+        const double l = talk(v, rate, in[i], 12, &peak, &room), want = in[i] + c.agc_max_db < c.agc_target_db ? in[i] + c.agc_max_db : c.agc_target_db;
+        printf("%d Hz, talker at %.0f dBFS: %.1f, asked for %.0f, peak %d\n", rate, in[i], l, want, peak);
+        CHECK(fabs(l - want) < 1, "level");
+        CHECK(peak <= 29205, "over the ceiling"); /* -1 dBFS */
+        free(v);
+    }
+    /* quiet, then a shout at full scale: no peak gets through while gain falls;
+     * then a long pause: the room stays where it is */
+    OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
+    int peak = 0;
+    talk(v, rate, -44, 10, &peak, &room);
+    double after;
+    talk(v, rate, -3, 6, &peak, &after);
+    printf("%d Hz, shout: peak %d\n", rate, peak);
+    CHECK(peak > 20000 && peak <= 29205, "shout over the ceiling");
+    talk(v, rate, -44, 14, &peak, &room);
+    int16_t a[128], o[128];
+    double q = 0;
+    const int h = openvqe_frame(v), n = rate * 20 / h;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < h; j++) a[j] = (int16_t)(6 * rnd());
+        openvqe_process(v, a, NULL, o);
+        if (i >= n * 3 / 4) for (int j = 0; j < h; j++) q += (double)o[j] * o[j];
+    }
+    const double now = 10 * log10(q / (n - n * 3 / 4) / h + 1e-9) - 90.3;
+    printf("%d Hz, room between words %.1f dBFS, after 20 s of pause %.1f\n", rate, room, now);
+    CHECK(now < room + 1, "the pause brought up the room");
+    free(v);
+}
+
 int main(int argc, char **argv) {
     const char *only = argc > 1 ? argv[1] : "";
     OpenVqeConfig c;
     openvqe_defaults(&c, 44100);
     CHECK(!openvqe_size(&c), "44.1 kHz accepted");
+    openvqe_defaults(&c, 16000); c.hpf_hz = 5;
+    CHECK(!openvqe_size(&c), "5 Hz high-pass accepted");
+    openvqe_defaults(&c, 16000); c.agc = 1; c.agc_target_db = 0;
+    CHECK(!openvqe_size(&c), "0 dBFS target accepted");
     for (int r = 8000; r <= 16000; r *= 2) {
         if (!*only || !strcmp(only, "echo")) echo(r);
         if (!*only || !strcmp(only, "short")) short_search(r);
         if (!*only || !strcmp(only, "silence")) silence_votes(r);
         if (!*only || !strcmp(only, "early")) early(r);
         if (!*only || !strcmp(only, "extremes")) extremes(r);
+        if (!*only || !strcmp(only, "highpass")) highpass(r);
+        if (!*only || !strcmp(only, "level")) level(r);
     }
     return fails != 0;
 }

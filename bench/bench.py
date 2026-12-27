@@ -6,7 +6,7 @@
              [--limit N] [--jobs N] [--out results.json]
 
 A registry maps an engine name to its command and to the --set keys it gets
-for each task ("ns", "aec"); an engine without a task's key skips that task.
+for each task ("ns", "aec", "hpf", "agc"); an engine without a task's key skips that task.
 Private engines come from an extra --registry, so nothing about them has to
 be in this repository. docs/method.md explains every number."""
 import argparse, concurrent.futures as cf, functools, hashlib, json, os, pathlib, subprocess, sys, warnings
@@ -18,6 +18,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 warnings.filterwarnings('ignore')
 FS = 16000
 # name: (SNR dB, active speech level dBFS)
+# agc: (level dBFS in the first half, in the second); the second is scored
+AGC_CONDS = {'in-46': (-46, -46), 'in-36': (-36, -36), 'in-26': (-26, -26), 'in-16': (-16, -16), 'shout': (-40, -12)}
 NS_CONDS = {'snr-5': (-5, -26), 'snr5': (5, -26), 'snr15': (15, -26), 'quiet': (5, -46)}
 
 def load(p):
@@ -59,6 +61,23 @@ def prepare(split, limit):
                 if not ref.exists():
                     save(near, (s + v) * g, rate); save(ref, s * g, rate)
                 cases.append(dict(task='ns', cond=cond, rate=rate, clip=k, near=str(near), ref=str(ref)))
+    for f in noisy[:limit]:
+        k = f.stem.split('_')[0]; clean = load(f.with_name(f'{k}_clean.wav')); noise = load(f) - clean
+        clean = clean / active_rms(clean); n = len(clean)
+        # hum and handling noise, 15 to 60 Hz, as loud as the speech
+        z = np.fft.rfft(np.random.default_rng(int(k)).normal(size=n)); q = np.fft.rfftfreq(n, 1 / FS); z[(q < 15) | (q > 60)] = 0
+        z = np.fft.irfft(z, n); z /= np.sqrt((z ** 2).mean())
+        for rate in (8000, 16000):
+            b = work / f'hpf/rumble/{k}_{rate}'; near = b.with_suffix('.near.wav')
+            if not near.exists(): x = (clean + z) * .05; save(near, x * min(1, .98 / np.abs(x).max()), rate)
+            cases.append(dict(task='hpf', cond='rumble', rate=rate, clip=k, near=str(near)))
+        clean = np.tile(clean, 2); noise = np.tile(noise, 2); noise /= np.sqrt((noise ** 2).mean())
+        for cond, lvl in AGC_CONDS.items():
+            b = work / f'agc/{cond}/{k}_{FS}'; near, ref = b.with_suffix('.near.wav'), b.with_suffix('.ref.wav')
+            if not ref.exists():
+                g = np.repeat([10 ** (v / 20) for v in lvl], n)  # a talker 25 dB over a steady room
+                save(near, clean * g + noise * 10 ** ((lvl[0] - 25) / 20), FS); save(ref, clean * .05, FS)
+            cases.append(dict(task='agc', cond=cond, rate=FS, clip=k, near=str(near), ref=str(ref)))
     scen = {'farend-singletalk': 'st', 'doubletalk': 'dt', 'nearend-singletalk': 'nst'}
     for name, tag in scen.items():
         for f in sorted((ROOT / 'data/aec' / split).glob(f'{name}_*_mic.wav'))[:limit]:
@@ -133,6 +152,25 @@ def score_ns(c, out):
     r['sig'], r['bak'], r['ovrl'] = dnsmos(x)
     return r
 
+def score_hpf(c, out):
+    r, a = wavfile.read(c['near']); _, b = wavfile.read(out); q = np.fft.rfftfreq(len(a), 1 / r)
+    a, b = (np.abs(np.fft.rfft(v.astype(float))) ** 2 for v in (a, b))
+    band = lambda lo, hi: float(10 * np.log10((b[(q >= lo) & (q < hi)].sum() + 1) / (a[(q >= lo) & (q < hi)].sum() + 1)))
+    return {'rumble_db': band(20, 80), 'speech_db': band(300, 1000)}
+
+def score_agc(c, out):
+    from pystoi import stoi
+    ref, near, x = load(c['ref']), load(c['near']), load(out); n = len(ref) // 2
+    clip = 100 * float((np.abs(x[n:]) > .9995).mean())
+    x, _ = align(x, ref); ref, near, x = ref[n:], near[n:], x[n:]
+    e, i, o = ((v[:n // 320 * 320].reshape(-1, 320) ** 2).mean(1) + 1e-12 for v in (ref, near, x))
+    talk, rest = e > e.max() * 1e-3, e < e.max() * 1e-5
+    db = lambda v: 10 * np.log10(v.mean())
+    r = {'level': db(o[talk]), 'clipped': clip, 'estoi': stoi(ref, x, FS, extended=True)}
+    # how much closer the room has come to the talker
+    if rest.sum() > 10: r['room_db'] = (db(o[rest]) - db(o[talk])) - (db(i[rest]) - db(i[talk]))
+    return r
+
 def aecmos(tag, far, mic, enh):
     import librosa
     def mel(x):
@@ -197,14 +235,15 @@ def run_case(name, eng, words, c, cid):
     base = {k: c[k] for k in ('task', 'cond', 'rate', 'clip')} | {'engine': name}
     if p.returncode == 3: return base | {'unsupported': True}
     if p.returncode: raise RuntimeError(f'{name} {cmd}: {p.returncode}\n{p.stderr[-400:]}')
-    return base | (score_ns if c['task'] == 'ns' else score_aec)(c, out)
+    return base | {'ns': score_ns, 'aec': score_aec, 'hpf': score_hpf, 'agc': score_agc}[c['task']](c, out)
 
 def ci(v, n=2000):
     v = np.asarray(v); g = np.random.default_rng(0)
     m = v[g.integers(0, len(v), (n, len(v)))].mean(1)
     return float(v.mean()), float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5))
 
-METRICS = {'ns': ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms'), 'aec': ('echo_mos', 'deg_mos', 'erle', 'sisdr', 'estoi')}
+METRICS = {'ns': ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms'), 'aec': ('echo_mos', 'deg_mos', 'erle', 'sisdr', 'estoi'),
+           'hpf': ('rumble_db', 'speech_db'), 'agc': ('level', 'clipped', 'room_db', 'estoi')}
 def report(rows):
     out = []
     keys = sorted({(r['task'], r['cond'], r['rate']) for r in rows}, key=lambda k: (k[0] != 'ns', k[2], list(NS_CONDS).index(k[1]) if k[1] in NS_CONDS else 9, k[1]))
@@ -216,7 +255,7 @@ def report(rows):
             q = [r for r in sel if r['engine'] == e]
             cells = []
             for m in ms:
-                a, lo, hi = ci([r[m] for r in q]); cells.append(f'{a:.2f} ±{(hi - lo) / 2:.2f}')
+                a, lo, hi = ci([r[m] for r in q if m in r] or [np.nan]); cells.append(f'{a:.2f} ±{(hi - lo) / 2:.2f}')
             out.append(f'| {e} | ' + ' | '.join(cells) + ' |')
     return '\n'.join(out)
 

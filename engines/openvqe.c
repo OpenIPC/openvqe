@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: BSD-3-Clause
- *   aec=0|1  aec_tail_ms  aec_max_delay_ms  aec_db   ns=0|1  ns_db */
+ *   aec=0|1  aec_tail_ms  aec_max_delay_ms  aec_db   ns=0|1  ns_db
+ *   hpf_hz   agc=0|1  agc_target_db  agc_max_db
+ * Here echo, high-pass and gain control are off unless asked for. */
 #define OVQ_ENGINE_NAME "openvqe"
 #include "ovq_host.h"
 #include "openvqe.h"
@@ -12,6 +14,10 @@ static void *ovq_create(int rate, const OvqConfig *c, int *frame) {
     k.aec_suppress_db = ovq_int(c, "aec_db", k.aec_suppress_db);
     k.ns = ovq_int(c, "ns", 1);
     k.ns_suppress_db = ovq_int(c, "ns_db", k.ns_suppress_db);
+    k.hpf_hz = ovq_int(c, "hpf_hz", 0);
+    k.agc = ovq_int(c, "agc", 0);
+    k.agc_target_db = ovq_int(c, "agc_target_db", k.agc_target_db);
+    k.agc_max_db = ovq_int(c, "agc_max_db", k.agc_max_db);
     const size_t n = openvqe_size(&k);
     if (!n) return NULL; /* reported as a rate or setting it cannot run */
     void *mem = malloc(n);

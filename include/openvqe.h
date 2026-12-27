@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: BSD-3-Clause
  *
- * OpenVQE: echo cancellation and noise reduction for one microphone and one
- * speaker. The caller supplies the memory; nothing is allocated. */
+ * OpenVQE: echo cancellation, noise reduction and gain control for one
+ * microphone and one speaker. The caller supplies the memory; nothing is
+ * allocated. */
 #ifndef OPENVQE_H
 #define OPENVQE_H
 #include <stddef.h>
@@ -18,6 +19,10 @@ typedef struct {
     int aec_suppress_db;  /* most taken off the echo the filter leaves */
     int ns;               /* reduce steady noise */
     int ns_suppress_db;   /* most taken off the noise */
+    int hpf_hz;           /* take off what is below, 20 to 500; 0: do not */
+    int agc;              /* bring speech to one level, and keep peaks whole */
+    int agc_target_db;    /* that level, RMS while talking, dBFS, -40 to -6 */
+    int agc_max_db;       /* most gain, 0 to 40 */
 } OpenVqeConfig;
 
 typedef struct OpenVqe OpenVqe;
@@ -30,7 +35,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c);
 /* Samples per call: 8 ms. */
 int openvqe_frame(const OpenVqe *v);
 /* far may be NULL when nothing plays. out may be near. The output is one
- * frame later than the input. */
+ * frame later than the input, and 2 ms more with agc. */
 void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_t *out);
 /* The echo delay in use, in ms, or -1 before one is found. */
 int openvqe_delay_ms(const OpenVqe *v);
