@@ -32,7 +32,7 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | E2 | Talker ESTOI not worse than the reference at 0 and 10 dB | the same | met |
 | E3 | Raw within 1 dB of aligned: it finds the delay, up to 600 ms | the same | met |
 | E4 | Follows a delay that changes | `ctest -R engine` | met |
-| E5 | Echo removed, aligned, not worse than any vendor's | the same as E1 | not met: with their own noise reduction on, HiSilicon's TalkVQE V2 (Hi3516CV610) and Rockchip remove 11 dB more, Rockchip's just inside the error of 16 clips; level with the others |
+| E5 | Echo removed, aligned, not worse than any vendor's, noise reduction on in all | the same as E1 | not met: HiSilicon's TalkVQE V2 (Hi3516CV610) removes 9 dB more; so does Rockchip on average, inside the error of 16 clips; level with or ahead of the others |
 | E6 | Playback from the first sample is not learnt as background noise, and silence does not move the delay | `ctest -R engine` | met |
 | N1 | DNSMOS overall and ESTOI not worse than the reference, at every level | `reproduce.sh openvqe` | met: ESTOI is 0.005 to 0.013 higher, DNSMOS higher or level |
 | N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not shown: 1.6 points above it at 5 dB, 0.3 below at −5 dB, both within the error of 32 clips |
