@@ -20,7 +20,9 @@ of engines.
 
 ## Requirements
 
-"Reference" is HiSilicon's engine, the best documented one we had to replace.
+"Reference" is the engine in HiSilicon's Hi3516EV200 SDK, the best documented
+one we had to replace. It is not HiSilicon's newest: how OpenVQE stands against
+the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 "Not worse" means the 95 % interval of the clip by clip difference
 (`bench/compare.py`) includes zero or favours us.
 
@@ -30,7 +32,7 @@ of engines.
 | E2 | Talker ESTOI not worse than the reference at 0 and 10 dB | the same | met |
 | E3 | Raw within 1 dB of aligned: it finds the delay, up to 600 ms | the same | met |
 | E4 | Follows a delay that changes | `ctest -R engine` | met |
-| E5 | Echo removed, aligned, not worse than any vendor's | the same as E1 | borderline: Rockchip averages 11 dB more, just inside the error of 16 clips; level with the others |
+| E5 | Echo removed, aligned, not worse than any vendor's | the same as E1 | not met: with their own noise reduction on, HiSilicon's TalkVQE V2 (Hi3516CV610) and Rockchip remove 11 dB more, Rockchip's just inside the error of 16 clips; level with the others |
 | E6 | Playback from the first sample is not learnt as background noise, and silence does not move the delay | `ctest -R engine` | met |
 | N1 | DNSMOS overall and ESTOI not worse than the reference, at every level | `reproduce.sh openvqe` | met: ESTOI is 0.005 to 0.013 higher, DNSMOS higher or level |
 | N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not shown: 1.6 points above it at 5 dB, 0.3 below at −5 dB, both within the error of 32 clips |
@@ -47,7 +49,7 @@ of engines.
 | C3 | CPU for gain not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.3 against 1.9 % |
 | F3 | Fixed-point build: the same samples on every target | `ctest -R fixed-same` | met: x86-64, Cortex-A7, ARM926, MIPS |
 | F6 | Its scores not worse than the reference's, as in E1, E2 and N1 | `reproduce.sh openvqe-fixed` | met |
-| C4 | Its CPU not above SpeexDSP's in fixed point | `bench/cpu.py` | not met: 3.8 against 3.3 % for noise, 15.6 against 12.1 % for echo; timed on a stand-in, no ARM926 yet |
+| C4 | Its CPU not above SpeexDSP's in fixed point | `bench/cpu.py`, on a Hi3516CV300's ARM926 | not met: 5.7 against 5.3 % for noise, 32.3 against 23.9 % for echo |
 | F4 | 48 kHz | | not written, not measured for any engine |
 | M1 | Scores for convergence time, delay drift and the whole chain | | not written |
 
@@ -75,8 +77,8 @@ at most 0.02 lower. Each does part of it: `ns LSA=0` and `ns PRIOR=31.6` in
 
 Gain control and high-pass were scored on `test` once. On `dev` a slow, even
 measure of the talker's level (0.8 s) held it best and moved the room least;
-one quicker to follow a louder voice sat 3 dB under its target. HiSilicon's
-speed and target were chosen on `dev` too, the best of six.
+one quicker to follow a louder voice sat 3 dB under its target. The Hi3516EV200
+engine's speed and target were chosen on `dev` too, the best of six.
 
 The fixed-point engine was held against the floating-point one on `dev` until no
 score differed beyond the error, then scored on `test` once.

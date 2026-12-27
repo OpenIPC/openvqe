@@ -14,7 +14,7 @@ SCORES, CPU, PAGE = ROOT / 'results/scores.csv', ROOT / 'results/cpu.csv', ROOT 
 KEY = ('engine', 'task', 'cond', 'rate', 'clip')
 VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle', 'rumble_db', 'speech_db', 'level', 'clipped', 'room_db')
 SIZES = {'openvqe': '**OpenVQE**, all of it', 'openvqe-fixed': '**OpenVQE**, fixed point, all of it', 'speexdsp-fixed': 'SpeexDSP, fixed point, noise and echo', 'speexdsp-float': 'SpeexDSP, float, noise and echo',
-         'webrtc': 'WebRTC NS, NSX, AEC and AECM', 'rnnoise01': 'RNNoise 0.1.1', 'gtcrn': 'GTCRN, 16-bit C', 'hisi-noise': 'HiSilicon, noise', 'hisi-echo': 'HiSilicon, echo',
+         'webrtc': 'WebRTC NS, NSX, AEC and AECM', 'rnnoise01': 'RNNoise 0.1.1', 'gtcrn': 'GTCRN, 16-bit C', 'hisi-noise': 'HiSilicon Hi3516EV200, noise', 'hisi-echo': 'HiSilicon Hi3516EV200, echo', 'hisi-cv610-talkv2': 'HiSilicon Hi3516CV610 TalkVQE V2, whole library',
          'axera': 'Axera, whole library', 'goke-talkv2': 'Goke, whole library', 'rockchip-3a': 'Rockchip 3A, whole library'}
 # mean over a condition; one clip may move by more
 TOL = {'ovrl': .03, 'sig': .03, 'bak': .03, 'pesq': .03, 'estoi': .005, 'sisdr': .2, 'delay_ms': 1, 'echo_mos': .1, 'deg_mos': .1, 'erle': .3, 'rumble_db': .1, 'speech_db': .05, 'level': .2, 'clipped': .01, 'room_db': .3}
