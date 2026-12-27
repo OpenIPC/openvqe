@@ -6,7 +6,7 @@
  *   filter  a partitioned frequency-domain Kalman filter (Enzner & Vary 2006)
  *           subtracts the echo; it needs no double-talk detector
  *   gain    one spectral gain takes off steady noise (Gerkmann & Hendriks
- *           2012) and the echo the filter leaves. Its prior SNR is decision-
+ *           2012) and the echo the filter leaves, or cannot find. Its prior SNR is decision-
  *           directed (Ephraim & Malah 1984); noise gets their log-spectral
  *           gain (1985), echo a Wiener gain
  * with a Butterworth high-pass before them, and after them a slow gain that
@@ -22,6 +22,9 @@
 #define FK0 4  /* bins the delay finder looks at: 250 to 2200 Hz */
 #define FK 32
 #define EPS 1e-9f
+#define BANDS 16 /* of 4 bins, from B0: 190 to 4200 Hz at 16 kHz */
+#define B0 3
+#define B1 (B0 + 4 * BANDS)
 #define LMAX (HMAX / 4) /* what the limiter looks ahead */
 #define CEIL .891f       /* its ceiling, -1 dBFS */
 #ifdef OVQ_TUNE /* experiments only */
@@ -43,7 +46,7 @@ struct OpenVqe {
     int farat;
     /* delay finder */
     cpx *u, *s;                /* [delays][FK] */
-    int uat, delay, cand, votes;
+    int uat, delay, cand, votes, tick;
     float micw[OVQ_NMAX], farw[OVQ_NMAX];
     /* Kalman filter */
     cpx *X, *W;                /* [parts][KMAX] */
@@ -51,9 +54,13 @@ struct OpenVqe {
     int xat, turn;
     float xprev[HMAX], psi[KMAX], xpow[KMAX];
     /* suppressor */
-    float ebuf[OVQ_NMAX], ybuf[OVQ_NMAX], dbuf[OVQ_NMAX], tail[HMAX];
+    float ebuf[OVQ_NMAX], ybuf[OVQ_NMAX], tail[HMAX];
     float See[KMAX], Syy[KMAX], Sdd[KMAX], leak[KMAX], res[KMAX];
-    cpx Sdy[KMAX], Sey[KMAX];
+    cpx Sdy[KMAX];
+    /* the speaker's power, what part of it is left, and how sure that is echo */
+    float env[KMAX], usual[KMAX], follow[KMAX];
+    struct { float mic, far, micmean, farmean, mm, ff, mf; } band[BANDS];
+    float open;
     float noise[KMAX], spp[KMAX], clean[KMAX];
     float slow[KMAX], low[KMAX]; /* the least there was before the echo is known */
     int blocks, known;
@@ -105,7 +112,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     v->ge2 = powf(10.f, -(float)c->aec_suppress_db / 10.f);
     v->delay = v->delays ? -1 : 0;
     for (int i = 0; i < v->parts * KMAX; i++) v->P[i] = 1.f;
-    for (int k = 0; k < v->k; k++) { v->leak[k] = 1.f; v->spp[k] = .5f; v->clean[k] = 0; }
+    for (int k = 0; k < v->k; k++) { v->leak[k] = 1.f; v->follow[k] = 1e-3f; v->spp[k] = .5f; v->clean[k] = 0; }
     if (c->hpf_hz) for (int i = 0; i < 2; i++) { /* the two halves of an order 4 Butterworth */
         const double w = 6.283185307179586 * c->hpf_hz / c->rate, a = sin(w) * (i ? .3826834323650898 : .9238795325112867), n0 = 1 / (1 + a);
         v->hc[i][0] = (float)((1 + cos(w)) / 2 * n0); v->hc[i][1] = (float)(2 * cos(w) * n0); v->hc[i][2] = (float)((a - 1) * n0);
@@ -157,10 +164,13 @@ static void find_delay(OpenVqe *v, const float *d, const float *x) {
     cpx m[FK];
     v->uat = (v->uat + D - 1) % D;
     phases(v, v->farw, v->u + v->uat * FK, 1e-6f);
+    /* a path that is known needs a look less often */
+    v->tick++;
+    if (v->tick % (v->delay < 0 ? 2 : 4)) return;
     phases(v, v->micw, m, 1e-9f);
     float best = 0, sum = 0;
     int at = 0;
-    const float a = 1.f / 128;
+    const float a = 1.f / 64;
     for (int i = 0; i < D; i++) {
         const cpx *u = v->u + ((v->uat + i) % D) * FK;
         cpx *s = v->s + i * FK;
@@ -178,14 +188,14 @@ static void find_delay(OpenVqe *v, const float *d, const float *x) {
     /* only blocks in which both sides were heard may vote */
     const cpx *u = v->u + ((v->uat + at) % D) * FK;
     if ((u[0].r == 0 && u[0].i == 0) || (m[0].r == 0 && m[0].i == 0)) return;
-    /* unrelated signals leave about FK * a / 2 = 0.125. A tone fits every
+    /* unrelated signals leave about FK * a / 2 = 0.25. A tone fits every
      * delay; in a short search the true one does not stand out from its
      * neighbours either, and any of them is near enough */
     if (best > .5f && (D < 16 || best > 3.f * sum / (float)D) && at == v->cand) v->votes++;
     else { v->votes = 0; v->cand = at; }
     /* leave a block of the path ahead of the peak */
     const int want = at > 0 ? at - 1 : 0;
-    if (v->votes >= 12 && (v->delay < 0 || want < v->delay || want > v->delay + 2)) {
+    if (v->votes >= (v->delay < 0 ? 6 : 4) && (v->delay < 0 || want < v->delay || want > v->delay + 2)) {
         move_filter(v, want - v->delay);
         v->delay = want;
         v->votes = 0;
@@ -235,14 +245,12 @@ static void cancel(OpenVqe *v, const float *d, const float *x, float *e, float *
             P[k] = p > 1e-8f ? p : 1e-8f;
         }
     }
-    /* keep the partitions linear: two of them a block, in turn */
-    for (int j = 0; j < 2 && j < M; j++) {
-        cpx *W = v->W + v->turn * KMAX;
-        fft_inv(&v->fft, W, t);
-        memset(t + h, 0, (size_t)h * sizeof(float));
-        fft_fwd(&v->fft, t, W);
-        v->turn = (v->turn + 1) % M;
-    }
+    /* keep the partitions linear: one of them a block, in turn */
+    cpx *W = v->W + v->turn * KMAX;
+    fft_inv(&v->fft, W, t);
+    memset(t + h, 0, (size_t)h * sizeof(float));
+    fft_fwd(&v->fft, t, W);
+    v->turn = (v->turn + 1) % M;
 }
 
 /* --- gain --- */
@@ -282,6 +290,53 @@ static void residual(OpenVqe *v, const cpx *D, const cpx *E, const cpx *Y) {
         v->leak[k] += w * ((r > cap ? cap : r) - v->leak[k]);
         const float now = over * v->leak[k] * py[k], old = decay * v->res[k];
         v->res[k] = now > old ? now : old;
+    }
+}
+
+/* A small, overdriven or moving speaker makes echo that no linear filter finds.
+ * It still rises and falls with the speaker, and a talker does not. So the
+ * part of the speaker's power that is left is followed bin by bin, and where
+ * the microphone's bands move as the speaker's do, what is left is taken for
+ * echo and pushed down hard. */
+static void unfound(OpenVqe *v, const cpx *D, const cpx *E) {
+    const cpx *X = v->X + v->xat * KMAX;
+    float now = 0, usual = 0, left = 0, may = EPS, hiss = EPS;
+    for (int k = B0; k < B1; k++) {
+        now += v->env[k]; usual += v->usual[k];
+        left += pw(E[k]); may += v->follow[k] * v->env[k]; hiss += v->noise[k];
+    }
+    if (now > .01f * usual && now > 1e-5f) for (int b = 0; b < BANDS; b++) {
+        float m = 0, f = 0;
+        for (int k = B0 + 4 * b; k < B0 + 4 * b + 4; k++) { m += pw(D[k]); f += v->env[k]; }
+        v->band[b].mic += .3f * (m - v->band[b].mic); v->band[b].far += .3f * (f - v->band[b].far);
+        m = log2f(v->band[b].mic + 1e-6f); f = log2f(v->band[b].far + 1e-6f);
+        m -= v->band[b].micmean += (m - v->band[b].micmean) / 256;
+        f -= v->band[b].farmean += (f - v->band[b].farmean) / 256;
+        v->band[b].mm += (m * m - v->band[b].mm) / 128;
+        v->band[b].ff += (f * f - v->band[b].ff) / 128;
+        v->band[b].mf += (m * f - v->band[b].mf) / 128;
+    }
+    /* far more is left than the speaker accounts for: somebody talks. Let go
+     * at once, take hold again over 80 ms, and trust the likeness less */
+    const float room = 2.f - left / (8.f * may), wide = room < 0 ? 0 : room > 1 ? 1 : room;
+    v->open = wide < v->open + .1f ? wide : v->open + .1f;
+    float mm = EPS, ff = EPS, mf = 0;
+    for (int b = 0; b < BANDS; b++) {
+        if (wide <= 0 && left > 4.f * hiss) v->band[b].mf *= 1.f - 1.f / 64;
+        mm += v->band[b].mm; ff += v->band[b].ff; mf += v->band[b].mf;
+    }
+    /* of recordings with echo alone most reach .75, of those with a talker few */
+    const float sure = (mf / sqrtf(mm * ff) - .7f) * 20.f;
+    const float push = 300.f * v->open * (sure < 0 ? 0 : sure > 1 ? 1 : sure);
+    const float up = 1.f + .7f * .03f, down = 1.f - .3f * .03f;
+    for (int k = 0; k < v->k; k++) {
+        const float p = pw(X[k]) + EPS, was = .85f * v->env[k], e = p > was ? p : was, part = v->follow[k] * e;
+        v->env[k] = e;
+        v->usual[k] += .01f * (e - v->usual[k]);
+        /* 7 blocks of 10 lie below it */
+        if (e > .1f * v->usual[k] && e > 1e-6f) v->follow[k] *= v->See[k] > part ? up : down;
+        if (v->follow[k] < 1e-6f) v->follow[k] = 1e-6f;
+        if (push * part > v->res[k]) v->res[k] = push * part;
     }
 }
 
@@ -441,8 +496,9 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
     if (!echo) memcpy(e, d, (size_t)h * sizeof(float));
     window(v, v->ebuf, e, E);
     if (v->c.aec) {
-        window(v, v->dbuf, d, D); window(v, v->ybuf, y, Y);
-        if (echo) residual(v, D, E, Y);
+        window(v, v->ybuf, y, Y);
+        for (int k = 0; k < v->k; k++) { D[k].r = E[k].r + Y[k].r; D[k].i = E[k].i + Y[k].i; }
+        if (echo) { residual(v, D, E, Y); unfound(v, D, E); }
     }
     suppress(v, E, echo);
     fft_inv(&v->fft, E, t);

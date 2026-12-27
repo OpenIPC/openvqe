@@ -42,9 +42,32 @@ INL num sub(num a, num b) { /* 0 if b is larger */
     if (d > 16) return a;
     return mk(((a & 0xffff) << 15) - (((b & 0xffff) << 15) >> d), (int)(a >> 16) - BIAS - 15);
 }
-INL num dvd(num a, num b) { /* b > 0 */
+/* 2^30 / m for the middles of 128 steps of m from 2^15 to 2^16 */
+static const uint16_t ovq_rcp[128] = {
+    32640, 32388, 32140, 31896, 31655, 31418, 31184, 30954, 30728, 30504, 30284, 30067, 29853, 29642, 29434, 29229,
+    29026, 28827, 28630, 28436, 28244, 28056, 27869, 27685, 27504, 27324, 27148, 26973, 26801, 26631, 26462, 26297,
+    26133, 25971, 25811, 25653, 25497, 25343, 25191, 25041, 24892, 24745, 24600, 24457, 24315, 24175, 24036, 23899,
+    23764, 23630, 23498, 23367, 23237, 23109, 22982, 22857, 22733, 22611, 22490, 22370, 22251, 22134, 22017, 21902,
+    21789, 21676, 21565, 21454, 21345, 21237, 21130, 21024, 20919, 20815, 20713, 20611, 20510, 20410, 20311, 20214,
+    20117, 20021, 19925, 19831, 19738, 19645, 19554, 19463, 19373, 19284, 19196, 19108, 19022, 18936, 18851, 18766,
+    18683, 18600, 18518, 18437, 18356, 18276, 18197, 18118, 18040, 17963, 17886, 17810, 17735, 17660, 17586, 17513,
+    17440, 17368, 17296, 17225, 17155, 17085, 17015, 16947, 16878, 16811, 16744, 16677, 16611, 16546, 16481, 16416,
+};
+INL num dvd(num a, num b) { /* b > 0; one step of Newton's instead of a division */
     if (!a) return 0;
-    return mk((((a & 0xffff) << 15) / (b & 0xffff)) << 1, (int)(a >> 16) - (int)(b >> 16) - 16);
+    const uint32_t m = b & 0xffff, r = ovq_rcp[(m >> 8) - 128];
+    const int32_t e = (int32_t)((1u << 30) - m * r);
+    const uint32_t q = 2 * r + (uint32_t)(((e >> 8) * (int32_t)r) >> 21); /* 2^31 / m */
+    return mk((a & 0xffff) * (q > 0xffff ? 0xffff : q), (int)(a >> 16) - (int)(b >> 16) - 31);
+}
+INL int32_t mw(int32_t a, int16_t b) { /* a * b / 2^16, rounded down */
+#if defined(__ARM_FEATURE_DSP) && !defined(__ARM_NEON) && defined(__GNUC__)
+    int32_t o;
+    __asm__("smulwb %0, %1, %2" : "=r"(o) : "r"(a), "r"(b)); /* one cycle; GCC does not find it */
+    return o;
+#else
+    return (int32_t)(((int64_t)a * b) >> 16);
+#endif
 }
 INL num least(num a, num b) { return a < b ? a : b; }
 INL num most(num a, num b) { return a > b ? a : b; }
