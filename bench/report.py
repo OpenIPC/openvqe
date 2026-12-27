@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCORES, CPU, PAGE = ROOT / 'results/scores.csv', ROOT / 'results/cpu.csv', ROOT / 'docs/results.md'
 KEY = ('engine', 'task', 'cond', 'rate', 'clip')
 VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle', 'rumble_db', 'speech_db', 'level', 'clipped', 'room_db')
-SIZES = {'openvqe': '**OpenVQE**, all of it', 'speexdsp-fixed': 'SpeexDSP, fixed point, noise and echo', 'speexdsp-float': 'SpeexDSP, float, noise and echo',
+SIZES = {'openvqe': '**OpenVQE**, all of it', 'openvqe-fixed': '**OpenVQE**, fixed point, all of it', 'speexdsp-fixed': 'SpeexDSP, fixed point, noise and echo', 'speexdsp-float': 'SpeexDSP, float, noise and echo',
          'webrtc': 'WebRTC NS, NSX, AEC and AECM', 'rnnoise01': 'RNNoise 0.1.1', 'gtcrn': 'GTCRN, 16-bit C', 'hisi-noise': 'HiSilicon, noise', 'hisi-echo': 'HiSilicon, echo',
          'axera': 'Axera, whole library', 'goke-talkv2': 'Goke, whole library', 'rockchip-3a': 'Rockchip 3A, whole library'}
 # mean over a condition; one clip may move by more

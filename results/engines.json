@@ -9,6 +9,11 @@
   "what": "`src/`",
   "where": "x86-64"
  },
+ "openvqe-fixed": {
+  "label": "**OpenVQE**, fixed point",
+  "what": "`src/fixed.c`",
+  "where": "x86-64"
+ },
  "speexdsp-fixed": {
   "label": "SpeexDSP, fixed point",
   "what": "SpeexDSP",

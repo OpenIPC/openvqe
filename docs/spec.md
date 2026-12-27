@@ -15,7 +15,7 @@ of engines.
 | Interface | C99, `include/openvqe.h`; the caller gives the memory, nothing is allocated |
 | Input | one microphone, one speaker reference, 16-bit mono, 8 or 16 kHz |
 | Block | 8 ms; the output is one block later than the input, 2 ms more with gain control |
-| Targets | Cortex-A7 and up with NEON; ARM926, ARM1176 and MIPS without floating point |
+| Targets | `src/openvqe.c` for processors with floating point, Cortex-A7 and up; `src/fixed.c`, the same interface in integers, for ARM926, ARM1176 and MIPS without it |
 | Licence | BSD-3-Clause; written from papers and open code, nothing from a vendor binary |
 
 ## Requirements
@@ -45,7 +45,9 @@ of engines.
 | F2 | Gain control holds a steady talker's level closer than the reference's from −36 to −16 dBFS, brings the room up no more, ESTOI not worse | `reproduce.sh openvqe` | met: within 0.1 against 0.6 dB; just after a shout it is further off, 3.0 against 1.5 dB |
 | F5 | No sample over −1 dBFS, from a shout after silence either; a pause does not bring up the room | `ctest -R level` | met |
 | C3 | CPU for gain not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.3 against 1.9 % |
-| F3 | Fixed-point build, the same output on every target | | not written |
+| F3 | Fixed-point build: the same samples on every target | `ctest -R fixed-same` | met: x86-64, Cortex-A7, ARM926, MIPS |
+| F6 | Its scores not worse than the reference's, as in E1, E2 and N1 | `reproduce.sh openvqe-fixed` | met |
+| C4 | Its CPU not above SpeexDSP's in fixed point | `bench/cpu.py` | not met: 3.8 against 3.3 % for noise, 15.6 against 12.1 % for echo; timed on a stand-in, no ARM926 yet |
 | F4 | 48 kHz | | not written, not measured for any engine |
 | M1 | Scores for convergence time, delay drift and the whole chain | | not written |
 
@@ -75,6 +77,9 @@ Gain control and high-pass were scored on `test` once. On `dev` a slow, even
 measure of the talker's level (0.8 s) held it best and moved the room least;
 one quicker to follow a louder voice sat 3 dB under its target. HiSilicon's
 speed and target were chosen on `dev` too, the best of six.
+
+The fixed-point engine was held against the floating-point one on `dev` until no
+score differed beyond the error, then scored on `test` once.
 
 `dev` and `test` share no recording. Where `test` was looked at before a rule
 existed here, the page says which split a setting came from.

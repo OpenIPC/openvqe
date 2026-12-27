@@ -1,6 +1,7 @@
 {
   "passthrough":     {"cmd": ["{build}/passthrough"], "ns": [], "aec": [], "hpf": [], "agc": []},
   "openvqe":         {"cmd": ["{build}/openvqe"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"], "hpf": ["ns=0", "hpf_hz=80"], "agc": ["ns=0", "agc=1"]},
+  "openvqe-fixed":   {"cmd": ["{build}/openvqe-fixed"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"], "hpf": ["ns=0", "hpf_hz=80"], "agc": ["ns=0", "agc=1"]},
   "speexdsp-float":  {"cmd": ["{build}/speexdsp-float"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"], "agc": ["ns=0", "agc=1", "agc_max_db=24"]},
   "speexdsp-fixed":  {"cmd": ["{build}/speexdsp-fixed"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"]},
   "webrtc-ns":       {"cmd": ["{build}/webrtc"], "ns": ["ns=float"]},
