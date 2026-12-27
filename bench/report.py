@@ -13,6 +13,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCORES, CPU, PAGE = ROOT / 'results/scores.csv', ROOT / 'results/cpu.csv', ROOT / 'docs/results.md'
 KEY = ('engine', 'task', 'cond', 'rate', 'clip')
 VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle')
+SIZES = {'openvqe': '**OpenVQE**, noise and echo', 'speexdsp-fixed': 'SpeexDSP, fixed point, noise and echo', 'speexdsp-float': 'SpeexDSP, float, noise and echo',
+         'webrtc': 'WebRTC NS, NSX, AEC and AECM', 'rnnoise01': 'RNNoise 0.1.1', 'hisi-noise': 'HiSilicon, noise', 'hisi-echo': 'HiSilicon, echo',
+         'axera': 'Axera, whole library', 'goke-talkv2': 'Goke, whole library', 'rockchip-3a': 'Rockchip 3A, whole library'}
 # mean over a condition; one clip may move by more
 TOL = {'ovrl': .03, 'sig': .03, 'bak': .03, 'pesq': .03, 'estoi': .005, 'sisdr': .2, 'delay_ms': 1, 'echo_mos': .1, 'deg_mos': .1, 'erle': .3}
 
@@ -78,6 +81,9 @@ def tables():
     for e in names:
         if (e, 'snr5') in w: o.append(f'| {label(e)} | {w[e, "snr5"]} % | {w[e, "snr-5"]} % |')
     t['words'] = o
+    o = ['| What | Code and constants | In a compressed image |', '|---|---|---|']
+    for r in csv.DictReader(open(ROOT / 'results/size.csv')): o.append(f'| {SIZES[r["engine"]]} | {int(r["code_bytes"]) / 1000:.0f} KB | {int(r["squashfs_bytes"]) / 1000:.0f} KB |')
+    t['size'] = o
     o = ['| Engine | What was run | Where | Settings |', '|---' * 4 + '|']
     for e, n in names.items(): o.append(f'| {n["label"]} | {n["what"]} | {n["where"]} | {n.get("set", "defaults")} |')
     t['engines'] = o

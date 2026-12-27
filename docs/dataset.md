@@ -12,3 +12,6 @@ The repositories publish the data under CC BY 4.0 and the code and models
 (DNSMOS, AECMOS) under MIT. The DNS clips are built from other collections with
 their own terms, listed in that repository's README. `pesq` and `pystoi` are
 MIT-licensed Python packages; PESQ itself is ITU-T P.862.
+
+`dev` was drawn at random with a fixed seed from what `tune` and `test` leave;
+`bench/pick_dev.py` draws it again and checks the list.

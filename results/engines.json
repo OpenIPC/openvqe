@@ -99,5 +99,10 @@
   "what": "the same",
   "where": "QEMU",
   "set": "and `leak_est=0`"
+ },
+ "hisi-cv500": {
+  "label": "HiSilicon, for Hi3516AV300",
+  "what": "`libhive_ANR.so` 2f4edc18…, `libhive_AEC.so` cfa4c590…",
+  "where": "Hi3516AV300, CPU only"
  }
 }

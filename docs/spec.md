@@ -35,7 +35,7 @@ of engines.
 | N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not measured |
 | C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | **not met**: 3.1 against 1.8 % |
 | C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | met, just: 7.5 against 7.6 % |
-| S1 | Code and tables under 261 KB, what the reference takes | `size libopenvqe_core.a` | met: 15 KB |
+| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 17 KB; its noise library alone is 22 KB |
 | R1 | Silence, full scale and a missing reference do no harm | `ctest -R engine` | met |
 | R2 | Builds and passes on x86-64, Cortex-A7, ARM926 and MIPS | CI | met |
 | P1 | A clean clone gives the published scores | `reproduce.sh`, in CI | met |
@@ -45,11 +45,13 @@ of engines.
 | F3 | Fixed-point build, the same output on every target | | not written |
 | F4 | 48 kHz | | not written, not measured for any engine |
 | M1 | Scores for gain control, high-pass, convergence time, delay drift and the whole chain | | not written |
-| M2 | Compressed size in a firmware image, for each engine | | not measured |
 
 ## How a change is judged
 
-1. Choose settings on `dev` (`bench/tune.json` holds the ones tried).
+1. Choose settings on `dev`. `bench/tune.json` holds the ones tried:
+   `bench.py --registry bench/tune.json --split dev`. Its `openvqe_tune` build
+   reads constants from the environment; it rounds a few samples in a hundred
+   thousand differently from the release build, by one step.
 2. Freeze them, then score `test` once and replace the engine's rows with
    `bench/report.py --add`.
 3. Never choose anything by looking at `test`.

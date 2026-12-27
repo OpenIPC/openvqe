@@ -96,37 +96,60 @@ Compare within a column: the chips differ in speed. `bench/cpu.py` measures it.
 Noise reduction:
 
 <!-- cpu-ns -->
-| Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x |
-|---|---|---|---|---|
-| **OpenVQE** | 1.8 % | 3.1 % | 2.6 % | 3.4 % |
-| SpeexDSP, fixed point | 1.1 % | 1.9 % | 2.1 % | 2.1 % |
-| SpeexDSP, float | 1.7 % | 2.9 % | 2.5 % | 3.3 % |
-| WebRTC NS, fixed point | 1.3 % | 2.2 % | 2.4 % | 2.4 % |
-| WebRTC NS, float | 4.2 % | 7.1 % | 9.8 % | 7.8 % |
-| RNNoise 0.1.1 | 17.3 % | 28.9 % | 29.1 % | 32.2 % |
-| HiSilicon |  | 1.8 % |  |  |
-| Rockchip ANR | 0.9 % |  |  |  |
-| SigmaStar |  |  |  | 2.8 % |
-| Novatek ² |  |  | 3.3 % |  |
+| Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 |
+|---|---|---|---|---|---|
+| **OpenVQE** | 1.8 % | 3.1 % | 2.6 % | 3.4 % | 3.1 % |
+| SpeexDSP, fixed point | 1.1 % | 1.9 % | 2.1 % | 2.1 % | 1.9 % |
+| SpeexDSP, float | 1.7 % | 2.9 % | 2.5 % | 3.3 % | 3.0 % |
+| WebRTC NS, fixed point | 1.3 % | 2.2 % | 2.4 % | 2.4 % | 2.2 % |
+| WebRTC NS, float | 4.2 % | 7.1 % | 9.8 % | 7.8 % | 7.2 % |
+| RNNoise 0.1.1 | 17.3 % | 28.9 % | 29.1 % | 32.2 % | 28.4 % |
+| HiSilicon |  | 1.8 % |  |  |  |
+| Rockchip ANR | 0.9 % |  |  |  |  |
+| SigmaStar |  |  |  | 2.8 % |  |
+| Novatek ² |  |  | 3.3 % |  |  |
+| HiSilicon, for Hi3516AV300 |  |  |  |  | 1.8 % |
 <!-- /cpu-ns -->
 
 Echo cancellation:
 
 <!-- cpu-aec -->
-| Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x |
-|---|---|---|---|---|
-| **OpenVQE** | 4.5 % | 7.5 % | 7.4 % | 8.5 % |
-| SpeexDSP, fixed point | 5.2 % | 8.5 % | 8.2 % | 9.5 % |
-| SpeexDSP, float | 5.1 % | 8.4 % | 8.4 % | 9.4 % |
-| WebRTC AEC | 6.2 % | 10.3 % | 9.3 % | 11.5 % |
-| WebRTC AECM | 2.1 % | 3.3 % | 3.2 % | 3.7 % |
-| HiSilicon |  | 7.6 % |  |  |
-| Rockchip 3A ² | 7.1 % |  |  |  |
-| SigmaStar |  |  |  | 6.2 % |
-| Novatek ² |  |  | 9.8 % |  |
+| Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 |
+|---|---|---|---|---|---|
+| **OpenVQE** | 4.5 % | 7.5 % | 7.4 % | 8.5 % | 7.6 % |
+| SpeexDSP, fixed point | 5.2 % | 8.5 % | 8.2 % | 9.5 % | 8.4 % |
+| SpeexDSP, float | 5.1 % | 8.4 % | 8.4 % | 9.4 % | 8.2 % |
+| WebRTC AEC | 6.2 % | 10.3 % | 9.3 % | 11.5 % | 10.4 % |
+| WebRTC AECM | 2.1 % | 3.3 % | 3.2 % | 3.7 % | 3.4 % |
+| HiSilicon |  | 7.6 % |  |  |  |
+| Rockchip 3A ² | 7.1 % |  |  |  |  |
+| SigmaStar |  |  |  | 6.2 % |  |
+| Novatek ² |  |  | 9.8 % |  |  |
+| HiSilicon, for Hi3516AV300 |  |  |  |  | 7.6 % |
 <!-- /cpu-aec -->
 
 GTCRN runs here through ONNX Runtime only, so it has no figure for a camera.
+
+## Size
+
+What an engine adds to a Cortex-A7 program and to its squashfs (xz), by
+`bench/size.py`. Open engines count with the maths functions they pull in.
+Vendor libraries count whole, including stages we did not use.
+
+<!-- size -->
+| What | Code and constants | In a compressed image |
+|---|---|---|
+| **OpenVQE**, noise and echo | 23 KB | 17 KB |
+| SpeexDSP, fixed point, noise and echo | 85 KB | 72 KB |
+| SpeexDSP, float, noise and echo | 74 KB | 50 KB |
+| WebRTC NS, NSX, AEC and AECM | 166 KB | 119 KB |
+| RNNoise 0.1.1 | 135 KB | 134 KB |
+| HiSilicon, noise | 48 KB | 22 KB |
+| HiSilicon, echo | 58 KB | 29 KB |
+| Axera, whole library | 182 KB | 92 KB |
+| Goke, whole library | 187 KB | 90 KB |
+| Rockchip 3A, whole library | 66 KB | 30 KB |
+<!-- /size -->
 
 ## What was run
 
@@ -156,6 +179,7 @@ from `results/scores.csv` but not rerun from here.
 | SigmaStar | `libAPC_LINUX.a` dcb76ccb…, `libAEC_LINUX.a` fb2864b6… | SSC33x | `anr_speed=2` on `tune` |
 | Novatek ² | `anr.o` 5e8a42d9…, `aud_aec.o` 164bbc21… | QEMU | `nr_db=25`, `filter_len=1024`, `aec_frame=128` on `tune` |
 | Novatek, no leakage estimate ² | the same | QEMU | and `leak_est=0` |
+| HiSilicon, for Hi3516AV300 | `libhive_ANR.so` 2f4edc18…, `libhive_AEC.so` cfa4c590… | Hi3516AV300, CPU only | defaults |
 <!-- /engines -->
 
 ## What this does not show
