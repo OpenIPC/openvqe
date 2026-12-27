@@ -115,6 +115,37 @@ static void silence_votes(int rate) {
     CHECK(!moved, "delay chosen in silence");
 }
 
+/* echo without any linear relation to the speaker, only its loudness: it has to
+ * go. A talker who then speaks, alone and over it, has to stay. */
+static void overdriven(int rate) {
+    OpenVqeConfig c;
+    openvqe_defaults(&c, rate);
+    c.ns = 0; c.aec_max_delay_ms = 0;
+    OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
+    const int h = openvqe_frame(v), n = rate * 20 / h * h;
+    int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), *o = calloc((size_t)n, 2), *t = calloc((size_t)n, 2);
+    float z = 0, y = 0, w = 0, loud = 0, a[2] = {0};
+    for (int i = 0; i < n; i++) {
+        if (i % (rate / 6) == 0) { loud = .5f + .5f * rnd(); loud *= loud; }
+        if (i % (rate / 5) == 0) a[0] = .5f + .5f * rnd();
+        a[1] += .002f * (a[0] - a[1]); /* the talker's own rhythm */
+        z = .7f * z + rnd(); y = .7f * y + rnd(); w = .8f * w + rnd();
+        const int both = i >= 16 * rate, alone = i >= 12 * rate && !both;
+        x[i] = (int16_t)(alone ? 0 : 8000.f * loud * z);
+        t[i] = (int16_t)(alone || both ? 5000.f * a[1] * w : 0);
+        d[i] = (int16_t)((alone ? 0 : 2000.f * loud * y) + t[i] + 3.f * rnd());
+    }
+    for (int i = 0; i + h <= n; i += h) openvqe_process(v, d + i, x + i, o + i);
+    double e[4] = {0}; /* echo in and out, talker in and out while both play */
+    for (int i = 8 * rate; i < 12 * rate; i++) { e[0] += (double)d[i] * d[i]; e[1] += (double)o[i] * o[i]; }
+    for (int i = 16 * rate; i < 18 * rate; i++) { e[2] += (double)t[i] * t[i]; e[3] += (double)o[i] * o[i]; }
+    const double gone = 10 * log10(e[0] / (e[1] + 1)), kept = 10 * log10(e[3] / e[2]);
+    printf("%d Hz, no linear path: %.1f dB of echo removed, talker over it at %.1f dB\n", rate, gone, kept);
+    CHECK(gone > 12, "echo without a linear path left");
+    CHECK(kept > -4, "talker muted");
+    free(x); free(d); free(o); free(t); free(v);
+}
+
 /* playback from the first sample must not pass for background noise */
 static void early(int rate) {
     double left[2];
@@ -267,6 +298,7 @@ int main(int argc, char **argv) {
         if (!*only || !strcmp(only, "short")) short_search(r);
         if (!*only || !strcmp(only, "silence")) silence_votes(r);
         if (!*only || !strcmp(only, "early")) early(r);
+        if (!*only || !strcmp(only, "overdriven")) overdriven(r);
         if (!*only || !strcmp(only, "extremes")) extremes(r);
         if (!*only || !strcmp(only, "highpass")) highpass(r);
         if (!*only || !strcmp(only, "level")) level(r);

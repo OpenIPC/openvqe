@@ -22,18 +22,21 @@
 #define FK 40
 #define LMAX (HMAX / 4)
 #define CEIL 1868562            /* -1 dBFS */
+#define BANDS 16
+#define B0 3
 #define EPS mk(4398, 0)         /* 1e-9 of full scale squared, Q42 */
 #define WQ 25                   /* the filter's weights */
 #define WTOP (1 << 28)
 #define XS 3                    /* the filter's spectra are this much smaller */
 
 typedef struct { int32_t r, i; } cpi;
+typedef struct { int16_t r, i; } cps;
 typedef struct { int64_t r, i; } cpl;
 
 struct OpenVqe {
     OpenVqeConfig c;
     int h, k, parts, delays;
-    int32_t win[NMAX], tw[NMAX], rot[CMAX + 2]; /* Q30 */
+    int16_t win[NMAX], tw[NMAX], rot[CMAX + 2]; /* Q15 */
     num gn2, ge2;
     int32_t *far;
     int farat;
@@ -41,14 +44,20 @@ struct OpenVqe {
     int32_t *s;                 /* the same, Q28 */
     int uat, delay, cand, votes;
     int32_t micw[NMAX], farw[NMAX];
-    cpi *X, *W;
-    num *P, *X2;
-    int xat, turn;
+    cps *X;                     /* [parts][KMAX], times 2^xs[part] */
+    cpi *W;
+    num *P;
+    int8_t *xs;
+    int xat, turn, tick;
     int32_t xprev[HMAX];
     num psi[KMAX];
-    int32_t ebuf[NMAX], ybuf[NMAX], dbuf[NMAX], tail[HMAX];
+    int32_t ebuf[NMAX], ybuf[NMAX], tail[HMAX];
     num See[KMAX], Syy[KMAX], Sdd[KMAX], leak[KMAX], res[KMAX];
     cpl Sdy[KMAX];
+    num env[KMAX], usual[KMAX], follow[KMAX];
+    struct { num mic, far; int32_t micmean, farmean, mm, ff, mf; } band[BANDS]; /* Q16, Q8 */
+    int32_t open;               /* Q15 */
+    int seen;
     num noise[KMAX], spp[KMAX], clean[KMAX], slow[KMAX], low[KMAX];
     int blocks, known;
     int32_t hc[2][3];           /* Q28 */
@@ -83,14 +92,14 @@ static num db(int n) { /* 10^(n / 10) */
 }
 
 /* --- FFT: fft.c's, real and imaginary parts together --- */
-INL cpi turned(int32_t r, int32_t i, int32_t c, int32_t s) {
-    const int64_t half = 1 << 29;
-    return (cpi){(int32_t)(((int64_t)r * c - (int64_t)i * s + half) >> 30), (int32_t)(((int64_t)r * s + (int64_t)i * c + half) >> 30)};
+INL cpi turned(int32_t r, int32_t i, int16_t c, int16_t s) {
+    return (cpi){(mw(r, c) - mw(i, s)) * 2, (mw(r, s) + mw(i, c)) * 2};
 }
+INL int16_t q15(int32_t x) { x = (x + (1 << 14)) >> 15; return (int16_t)(x > 32767 ? 32767 : x); }
 /* down: divide by the length on the way */
 static cpi *cfft(const OpenVqe *v, cpi *x, cpi *y, int down) {
     const int h = v->h;
-    const int32_t *w = v->tw;
+    const int16_t *w = v->tw;
     int l = h / 4, m = 1;
     const int s = down ? 2 : 0, r = down ? 2 : 0;
     for (; l >= 1; l /= 4, m *= 4) {
@@ -143,7 +152,7 @@ static void inv(const OpenVqe *v, const cpi *X, int32_t *x) { /* scaled: x == in
     for (int k = 1; k <= h / 2; k++) {
         const cpi p = X[k], q = X[h - k];
         const int32_t er = (p.r >> 1) + (q.r >> 1), ei = (p.i >> 1) - (q.i >> 1), dr = (p.r >> 1) - (q.r >> 1), di = (p.i >> 1) + (q.i >> 1);
-        const cpi o = turned(dr, di, v->rot[2 * k], -v->rot[2 * k + 1]);
+        const cpi o = turned(dr, di, v->rot[2 * k], (int16_t)-v->rot[2 * k + 1]);
         a[h - k] = (cpi){er + o.i, ei - o.r};
         a[k] = (cpi){er - o.i, -(ei + o.r)};
     }
@@ -168,7 +177,7 @@ size_t openvqe_size(const OpenVqeConfig *c) {
         c->agc_target_db > -6 || c->agc_max_db < 0 || c->agc_max_db > 40))) return 0;
     const size_t p = (size_t)parts_of(c), d = (size_t)delays_of(c);
     return up(sizeof(OpenVqe)) + up((d + 2) * HMAX * 4) + up(d * FK * 4) + up(d * FK * 8) +
-           2 * up(p * KMAX * sizeof(cpi)) + 2 * up(p * KMAX * sizeof(num));
+           up(p * KMAX * sizeof(cps)) + up(p * KMAX * sizeof(cpi)) + up(p * KMAX * sizeof(num)) + up(p);
 }
 
 OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
@@ -184,30 +193,31 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     v->far = (int32_t *)m; m += up((d + 2) * HMAX * 4);
     v->u = (int16_t *)m; m += up(d * FK * 4);
     v->s = (int32_t *)m; m += up(d * FK * 8);
-    v->X = (cpi *)m; m += up(p * KMAX * sizeof(cpi));
+    v->X = (cps *)m; m += up(p * KMAX * sizeof(cps));
     v->W = (cpi *)m; m += up(p * KMAX * sizeof(cpi));
     v->P = (num *)m; m += up(p * KMAX * sizeof(num));
-    v->X2 = (num *)m;
+    v->xs = (int8_t *)m;
     const uint32_t turn = (uint32_t)(((uint64_t)1 << 32) / (uint32_t)v->h), quarter = 1u << 30;
-    int32_t *w = v->tw;
+    int16_t *w = v->tw;
     for (int l = v->h / 4, q = 1; l >= 1; l /= 4, q *= 4)
         for (int j = 0; j < l; j++) for (uint32_t i = 1; i <= 3; i++) {
             const uint32_t a = i * (uint32_t)(j * q) * turn;
-            *w++ = sine(a + quarter); *w++ = -sine(a);
+            *w++ = q15(sine(a + quarter)); *w++ = q15(-sine(a));
         }
-    for (int i = 0; i <= v->h / 2; i++) { v->rot[2 * i] = sine((uint32_t)i * (turn / 2) + quarter); v->rot[2 * i + 1] = -sine((uint32_t)i * (turn / 2)); }
-    for (int i = 0; i < 2 * v->h; i++) v->win[i] = sine((uint32_t)(2 * i + 1) * (turn / 8));
+    for (int i = 0; i <= v->h / 2; i++) { v->rot[2 * i] = q15(sine((uint32_t)i * (turn / 2) + quarter)); v->rot[2 * i + 1] = q15(-sine((uint32_t)i * (turn / 2))); }
+    for (int i = 0; i < 2 * v->h; i++) v->win[i] = q15(sine((uint32_t)(2 * i + 1) * (turn / 8)));
     v->gn2 = db(c->ns ? -c->ns_suppress_db : 0);
     v->ge2 = db(-c->aec_suppress_db);
     v->delay = v->delays ? -1 : 0;
     for (int i = 0; i < v->parts * KMAX; i++) v->P[i] = ONE;
-    for (int k = 0; k < v->k; k++) { v->leak[k] = ONE; v->spp[k] = K(.5); }
+    for (int k = 0; k < v->k; k++) { v->leak[k] = ONE; v->spp[k] = K(.5); v->follow[k] = K(.001); }
     if (c->hpf_hz) for (int i = 0; i < 2; i++) {
         const uint32_t a = (uint32_t)(((uint64_t)c->hpf_hz << 32) / (uint32_t)c->rate);
         const int64_t one = 1 << 30, co = sine(a + quarter), al = ((int64_t)sine(a) * (i ? 410903207 : 992008094)) >> 30;
         const int64_t n0 = ((int64_t)1 << 60) / (one + al);
         v->hc[i][0] = (int32_t)(((one + co) / 2 * n0) >> 32); v->hc[i][1] = (int32_t)((co * n0) >> 31); v->hc[i][2] = (int32_t)(((al - one) * n0) >> 32);
     }
+    for (int b = 0; b < BANDS; b++) v->band[b].mm = v->band[b].ff = 4 << 16;
     v->gain = ONE; v->cut = 1 << 30;
     v->target = mul(db(c->agc_target_db), mk(1, 36));
     v->most = sqr(db(c->agc_max_db));
@@ -222,7 +232,7 @@ static void phases(const OpenVqe *v, const int32_t *buf, int16_t *o, int gate) {
     cpi S[KMAX];
     uint64_t e = 0;
     for (int i = 0; i < 2 * v->h; i++) {
-        t[i] = mq(mq(buf[i], v->win[i], 30), v->win[i], 30);
+        t[i] = mw(mw(buf[i], v->win[i]), v->win[i]) * 4;
         const int32_t b = buf[i] >> 3;
         e += (uint64_t)((int64_t)b * b);
     }
@@ -263,6 +273,8 @@ static void find_delay(OpenVqe *v, const int32_t *d, const int32_t *x) {
     int16_t m[2 * FK];
     v->uat = (v->uat + D - 1) % D;
     phases(v, v->farw, v->u + v->uat * 2 * FK, 68719);
+    v->tick++;
+    if (v->tick % (v->delay < 0 ? 2 : 4)) return;
     phases(v, v->micw, m, 69);
     uint32_t best = 0;
     uint64_t sum = 0;
@@ -274,8 +286,8 @@ static void find_delay(OpenVqe *v, const int32_t *d, const int32_t *x) {
         uint32_t c = 0;
         for (int k = 0; k < 2 * FK; k += 2) {
             if (hear) {
-                s[k] += (m[k] * u[k] + m[k + 1] * u[k + 1] - s[k]) >> 7;
-                s[k + 1] += (m[k + 1] * u[k] - m[k] * u[k + 1] - s[k + 1]) >> 7;
+                s[k] += (m[k] * u[k] + m[k + 1] * u[k + 1] - s[k]) >> 6;
+                s[k + 1] += (m[k + 1] * u[k] - m[k] * u[k + 1] - s[k + 1]) >> 6;
             }
             const int32_t a = s[k] >> 15, b = s[k + 1] >> 15;
             c += (uint32_t)(a * a + b * b);
@@ -288,7 +300,7 @@ static void find_delay(OpenVqe *v, const int32_t *d, const int32_t *x) {
     if (best > 1u << 25 && (D < 16 || (uint64_t)best * (uint32_t)D > 3 * sum) && at == v->cand) v->votes++;
     else { v->votes = 0; v->cand = at; }
     const int want = at > 0 ? at - 1 : 0;
-    if (v->votes >= 12 && (v->delay < 0 || want < v->delay || want > v->delay + 2)) {
+    if (v->votes >= (v->delay < 0 ? 6 : 4) && (v->delay < 0 || want < v->delay || want > v->delay + 2)) {
         move_filter(v, want - v->delay);
         v->delay = want;
         v->votes = 0;
@@ -296,38 +308,51 @@ static void find_delay(OpenVqe *v, const int32_t *d, const int32_t *x) {
 }
 
 /* --- filter --- */
-INL int32_t step(int64_t x, int s) { /* x * 2^-s, |x| < 2^60, within +-WTOP */
-    const int32_t hi = (int32_t)(x >> 32);
-    if (s > 32) return s > 62 ? 0 : hi >> (s - 32);
-    if (s < 1) return x > 0 ? WTOP : x < 0 ? -WTOP : 0;
-    const int32_t out = hi >> (s - 1);
-    if (out != 0 && out != -1) return hi < 0 ? -WTOP : WTOP;
-    return clip32((int32_t)(((uint64_t)x) >> s));
+INL int32_t step(int32_t x, int s) { /* x * 2^-s within +-WTOP */
+    if (s > 0) return s > 31 ? 0 : clip32(x >> s);
+    return s < -28 ? (x > 0 ? WTOP : x < 0 ? -WTOP : 0) : clip((int64_t)x * (1 << -s), WTOP);
+}
+INL int bits(const cpi *x, int n) { /* how many the largest part takes, without the sign */
+    uint32_t any = 0;
+    for (int k = 0; k < n; k++) any |= (uint32_t)(x[k].r < 0 ? -x[k].r : x[k].r) | (uint32_t)(x[k].i < 0 ? -x[k].i : x[k].i);
+    return any ? 32 - __builtin_clz(any) : 0;
 }
 static void cancel(OpenVqe *v, const int32_t *d, const int32_t *x, int32_t *e, int32_t *y) {
     const int h = v->h, N = v->k, M = v->parts;
     int32_t t[NMAX];
-    cpi Y[KMAX] = {{0, 0}}, E[KMAX];
-    cpl acc[KMAX];
+    cpi Y[KMAX], E[KMAX], acc[KMAX];
     num den[KMAX];
     int8_t es[KMAX];
     v->xat = (v->xat + M - 1) % M;
     memcpy(t, v->xprev, (size_t)h * 4); memcpy(t + h, x, (size_t)h * 4); memcpy(v->xprev, x, (size_t)h * 4);
-    cpi *now = v->X + v->xat * KMAX;
-    fwd(v, t, now);
-    for (int k = 0; k < N; k++) { now[k].r >>= XS; now[k].i >>= XS; v->X2[v->xat * KMAX + k] = pw(now[k].r, now[k].i); }
+    fwd(v, t, Y);
+    cps *now = v->X + v->xat * KMAX;
+    const int b = bits(Y, N), xs = b > 15 ? b - 15 : 0;
+    for (int k = 0; k < N; k++) now[k] = (cps){(int16_t)(Y[k].r >> xs), (int16_t)(Y[k].i >> xs)};
+    v->xs[v->xat] = (int8_t)xs;
     memset(acc, 0, sizeof acc); memset(den, 0, sizeof den);
+    /* the sum keeps room for all partitions at the scale of the loudest */
+    int top = 0, room = 1;
+    for (int m = 0; m < M; m++) top = v->xs[m] > top ? v->xs[m] : top;
+    while (1 << (room - 1) < M) room++;
     for (int m = 0; m < M; m++) {
-        const int at = ((v->xat + m) % M) * KMAX;
-        const cpi *X = v->X + at, *W = v->W + m * KMAX;
-        const num *X2 = v->X2 + at, *P = v->P + m * KMAX;
+        const int at = (v->xat + m) % M, down = top - v->xs[at] + room, e2 = 2 * (v->xs[at] - XS);
+        const cps *X = v->X + at * KMAX;
+        const cpi *W = v->W + m * KMAX;
+        const num *P = v->P + m * KMAX;
         for (int k = 0; k < N; k++) {
-            acc[k].r += (int64_t)X[k].r * W[k].r - (int64_t)X[k].i * W[k].i;
-            acc[k].i += (int64_t)X[k].r * W[k].i + (int64_t)X[k].i * W[k].r;
-            den[k] = add(den[k], mul(P[k], X2[k]));
+            const int16_t r = X[k].r, i = X[k].i;
+            const int32_t wr = W[k].r, wi = W[k].i;
+            acc[k].r += (mw(wr, r) - mw(wi, i)) >> down;
+            acc[k].i += (mw(wi, r) + mw(wr, i)) >> down;
+            den[k] = add(den[k], mul(P[k], mk((uint32_t)(r * r) + (uint32_t)(i * i), e2)));
         }
     }
-    for (int k = 0; k < N; k++) Y[k] = (cpi){clip(acc[k].r >> (WQ - XS), 1 << 29), clip(acc[k].i >> (WQ - XS), 1 << 29)};
+    const int back = top + room - (WQ - 16);
+    for (int k = 0; k < N; k++) {
+        if (back > 0) Y[k] = (cpi){clip((int64_t)acc[k].r * (1 << back), 1 << 29), clip((int64_t)acc[k].i * (1 << back), 1 << 29)};
+        else Y[k] = (cpi){clip(acc[k].r >> -back, 1 << 29), clip(acc[k].i >> -back, 1 << 29)};
+    }
     inv(v, Y, t);
     memcpy(y, t + h, (size_t)h * 4);
     for (int i = 0; i < h; i++) { y[i] = clip(y[i], 1 << 22); e[i] = clip((int64_t)d[i] - y[i], 1 << 22); }
@@ -343,43 +368,45 @@ static void cancel(OpenVqe *v, const int32_t *d, const int32_t *x, int32_t *e, i
         es[k] = (int8_t)z;
         if (z >= 0) { E[k].r *= 1 << z; E[k].i *= 1 << z; } else { E[k].r >>= -z; E[k].i >>= -z; }
     }
-    const num a2 = mk(65523, -16), a1 = mk(53687, -28), bottom = mk(43980, -42), half = K(.5); /* .9998, .0002, 1e-8 */
+    const num bottom = mk(43980, -42), half = K(.5); /* 1e-8 */
     for (int m = 0; m < M; m++) {
-        const int at = ((v->xat + m) % M) * KMAX;
-        const cpi *X = v->X + at;
-        const num *X2 = v->X2 + at;
+        const int at = (v->xat + m) % M, e2 = 2 * (v->xs[at] - XS), se = 2 * XS - 1 - WQ - 16 - v->xs[at] + BIAS;
+        const cps *X = v->X + at * KMAX;
         cpi *W = v->W + m * KMAX;
         num *P = v->P + m * KMAX;
         for (int k = 0; k < N; k++) {
-            num p = mul(a2, P[k]);
-            if (X2[k]) {
-                const num g = mul(P[k], den[k]);
-                /* the error times the gain first: 16 bits by 16 */
-                const int32_t m = (int32_t)((g & 0xffff) >> 1), r = E[k].r * m, i = E[k].i * m;
-                const int s = es[k] + XS - 1 - WQ - ((int)(g >> 16) - BIAS);
-                W[k].r = clip32(W[k].r + step((int64_t)X[k].r * r + (int64_t)X[k].i * i, s));
-                W[k].i = clip32(W[k].i + step((int64_t)X[k].r * i - (int64_t)X[k].i * r, s));
-                p = mul(p, sub(ONE, mul(half, mul(g, X2[k]))));
-            }
-            const int32_t a = W[k].r >> (WQ - 12), b = W[k].i >> (WQ - 12);
-            p = add(p, mul(a1, mk((uint32_t)(a * a) + (uint32_t)(b * b), -24)));
-            P[k] = most(p, bottom);
+            const int16_t xr = X[k].r, xi = X[k].i;
+            const num x2 = mk((uint32_t)(xr * xr) + (uint32_t)(xi * xi), e2);
+            if (!x2) continue;
+            const num g = mul(P[k], den[k]);
+            /* the error times the gain first: 16 bits by 16 */
+            const int32_t f = (int32_t)((g & 0xffff) >> 1), r = E[k].r * f, i = E[k].i * f;
+            const int s = es[k] + se - (int)(g >> 16);
+            W[k].r = clip32(W[k].r + step(mw(r, xr) + mw(i, xi), s));
+            W[k].i = clip32(W[k].i + step(mw(i, xr) - mw(r, xi), s));
+            P[k] = most(mul(P[k], sub(ONE, mul(half, mul(g, x2)))), bottom);
         }
     }
-    for (int j = 0; j < 2 && j < M; j++) {
-        cpi *W = v->W + v->turn * KMAX;
-        inv(v, W, t);
-        memset(t + h, 0, (size_t)h * 4);
-        fwd(v, t, W);
-        v->turn = (v->turn + 1) % M;
+    /* one partition a block, in turn: keep it linear, and trust it less for
+     * the time since its last turn */
+    cpi *W = v->W + v->turn * KMAX;
+    num *P = v->P + v->turn * KMAX;
+    inv(v, W, t);
+    memset(t + h, 0, (size_t)h * 4);
+    fwd(v, t, W);
+    const num a1 = mul(K(.0002), mk((uint32_t)M, 0)), a2 = sub(ONE, a1);
+    for (int k = 0; k < N; k++) {
+        const int32_t r = W[k].r >> (WQ - 12), i = W[k].i >> (WQ - 12);
+        P[k] = most(add(mul(a2, P[k]), mul(a1, mk((uint32_t)(r * r) + (uint32_t)(i * i), -24))), bottom);
     }
+    v->turn = (v->turn + 1) % M;
 }
 
 /* --- gain --- */
 static void window(OpenVqe *v, int32_t *buf, const int32_t *in, cpi *S) {
     int32_t t[NMAX];
     slide(buf, in, v->h);
-    for (int i = 0; i < 2 * v->h; i++) t[i] = mq(buf[i], v->win[i], 30);
+    for (int i = 0; i < 2 * v->h; i++) t[i] = mw(buf[i], v->win[i]) * 2;
     fwd(v, t, S);
 }
 INL int64_t tenth(int64_t s, int64_t x) { return s + (((x - s) * 6554) >> 16); }
@@ -411,6 +438,59 @@ static void residual(OpenVqe *v, const cpi *D, const cpi *E, const cpi *Y) {
         const num yy = add(v->Syy[k], EPS), c = dvd(coh[k], yy), r = dvd(add(v->See[k], EPS), yy);
         v->leak[k] = mix(v->leak[k], least(r, K(4.)), least(mul(mul(K(.1), b2), mul(c, c)), ONE));
         v->res[k] = most(mul(over, mul(v->leak[k], py[k])), mul(K(.6), v->res[k]));
+    }
+}
+
+INL int32_t lg(num a) { /* log2 in Q8, good to .09: 0 is as quiet as it gets */
+    return a ? (((int32_t)(a >> 16) - BIAS + 15) * 256) + (int32_t)((a & 0x7fff) >> 7) : 0;
+}
+static void unfound(OpenVqe *v, const cpi *D, const cpi *E) {
+    const int bands = v->k < B0 + 4 * BANDS ? (v->k - B0) / 4 : BANDS; /* 15 at 8 kHz */
+    const cps *X = v->X + v->xat * KMAX;
+    const int xs = v->xs[v->xat];
+    const num quiet = mk(43980440, 0), tiny = mk(4398, 10); /* 1e-5 and 1e-6 of full scale */
+    num now = 0, usual = 0, left = 0, may = EPS, hiss = EPS;
+    for (int k = B0; k < B0 + 4 * bands; k++) {
+        now = add(now, v->env[k]); usual = add(usual, v->usual[k]);
+        left = add(left, pw(E[k].r, E[k].i)); may = add(may, mul(v->follow[k], v->env[k])); hiss = add(hiss, v->noise[k]);
+    }
+    const int hear = now > mul(K(.01), usual) && now > quiet;
+    v->seen += hear && v->seen < 255;
+    const int slow = 31 - __builtin_clz((uint32_t)v->seen + 1);
+    if (hear) for (int b = 0; b < bands; b++) {
+        num m = 0, f = 0;
+        for (int k = B0 + 4 * b; k < B0 + 4 * b + 4; k++) { m = add(m, pw(D[k].r, D[k].i)); f = add(f, v->env[k]); }
+        v->band[b].mic = mix(v->band[b].mic, m, K(.3)); v->band[b].far = mix(v->band[b].far, f, K(.3));
+        int32_t a = lg(add(v->band[b].mic, tiny)), c = lg(add(v->band[b].far, tiny));
+        /* means in Q16 */
+        v->band[b].micmean += (a * 256 - v->band[b].micmean) >> slow; v->band[b].farmean += (c * 256 - v->band[b].farmean) >> slow;
+        a -= v->band[b].micmean >> 8; c -= v->band[b].farmean >> 8;
+        v->band[b].mm += (a * a - v->band[b].mm) >> 7;
+        v->band[b].ff += (c * c - v->band[b].ff) >> 7;
+        v->band[b].mf += (a * c - v->band[b].mf) >> 7;
+    }
+    const num lim = mul(K(8.), may);
+    const int32_t wide = left >= mul(K(2.), lim) ? 0 : left <= lim ? 32768 : 65536 - fix(dvd(left, lim), 15);
+    v->open = wide < v->open + 3277 ? wide : v->open + 3277;
+    int64_t mm = 1, ff = 1, mf = 0;
+    const int talk = !wide && left > mul(K(4.), hiss);
+    for (int b = 0; b < bands; b++) {
+        if (talk) v->band[b].mf -= v->band[b].mf >> 6;
+        mm += v->band[b].mm; ff += v->band[b].ff; mf += v->band[b].mf;
+    }
+    num push = 0;
+    if (mf > 0 && mm > 0 && ff > 0) {
+        const num alike = dvd(mk64((uint64_t)mf, 0), sqr(mul(mk64((uint64_t)mm, 0), mk64((uint64_t)ff, 0))));
+        push = mul(mul(K(300.), mk((uint32_t)v->open, -15)), least(mul(K(20.), sub(alike, K(.7))), ONE));
+    }
+    const num up = K(1.021), down = K(.991), least_part = mk(1100, -30);
+    for (int k = 0; k < v->k; k++) {
+        const num e = most(add(mk((uint32_t)(X[k].r * X[k].r) + (uint32_t)(X[k].i * X[k].i), 2 * xs), EPS), mul(K(.85), v->env[k]));
+        const num part = mul(v->follow[k], e);
+        v->env[k] = e;
+        v->usual[k] = mix(v->usual[k], e, K(.01));
+        if (e > mul(K(.1), v->usual[k]) && e > tiny) v->follow[k] = most(mul(v->follow[k], v->See[k] > part ? up : down), least_part);
+        if (push) v->res[k] = most(v->res[k], mul(push, part));
     }
 }
 
@@ -471,8 +551,9 @@ static void suppress(OpenVqe *v, cpi *E, int echo) {
         const num g2 = least(kept, ONE);
         v->clean[k] = mul(g2, p[k]);
         const num fl = dvd(add(mul(v->gn2, noise[k]), mul(v->ge2, r[k])), add(add(noise[k], r[k]), EPS));
-        const int32_t gg = fix(sqr(least(most(g2, fl), ONE)), 30);
-        E[k].r = mq(E[k].r, gg, 30); E[k].i = mq(E[k].i, gg, 30);
+        const int32_t q = fix(sqr(least(most(g2, fl), ONE)), 15);
+        const int16_t gg = (int16_t)(q > 32767 ? 32767 : q);
+        E[k].r = mw(E[k].r, gg) * 2; E[k].i = mw(E[k].i, gg) * 2;
     }
 }
 
@@ -544,14 +625,15 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
     if (!echo) memcpy(e, d, (size_t)h * 4);
     window(v, v->ebuf, e, E);
     if (v->c.aec) {
-        window(v, v->dbuf, d, D); window(v, v->ybuf, y, Y);
-        if (echo) residual(v, D, E, Y);
+        window(v, v->ybuf, y, Y);
+        for (int k = 0; k < v->k; k++) D[k] = (cpi){E[k].r + Y[k].r, E[k].i + Y[k].i};
+        if (echo) { residual(v, D, E, Y); unfound(v, D, E); }
     }
     suppress(v, E, echo);
     inv(v, E, t);
     for (int i = 0; i < h; i++) {
-        e[i] = v->tail[i] + mq(t[i], v->win[i], 30);
-        v->tail[i] = mq(t[h + i], v->win[h + i], 30);
+        e[i] = v->tail[i] + mw(t[i], v->win[i]) * 2;
+        v->tail[i] = mw(t[h + i], v->win[h + i]) * 2;
     }
     if (v->c.agc) level(v, e);
     for (int i = 0; i < h; i++) {

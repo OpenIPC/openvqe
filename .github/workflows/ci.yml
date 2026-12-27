@@ -30,6 +30,11 @@ jobs:
       - run: ctest --test-dir build --output-on-failure --no-tests=error -j4
         env:
           OVQ_RUN: ${{ matrix.run }}
+      - if: ${{ !matrix.pkg }}
+        # what the address and undefined-behaviour sanitizers do not see: reading what was never written
+        run: |
+          clang -g -O1 -fsanitize=memory -Iinclude -Isrc src/openvqe.c src/fft.c tests/engine.c -lm -o msan-float && ./msan-float
+          clang -g -O1 -fsanitize=memory -Iinclude -Isrc src/fixed.c tests/engine.c -lm -o msan-fixed && ./msan-fixed
   scores:
     # a clean clone has to give the scores we publish for our own engine
     runs-on: ubuntu-24.04
