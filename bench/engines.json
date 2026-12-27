@@ -1,5 +1,6 @@
 {
   "passthrough":     {"cmd": ["{build}/passthrough"], "ns": [], "aec": []},
+  "openvqe":         {"cmd": ["{build}/openvqe"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"]},
   "speexdsp-float":  {"cmd": ["{build}/speexdsp-float"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"]},
   "speexdsp-fixed":  {"cmd": ["{build}/speexdsp-fixed"], "ns": ["ns=1"], "aec": ["aec=1", "ns=0"]},
   "webrtc-ns":       {"cmd": ["{build}/webrtc"], "ns": ["ns=float"]},

@@ -5,8 +5,8 @@
 
 | Set | Clips | Source |
 |---|---|---|
-| Noise reduction | 16 tune, 32 test (noisy and clean) | [DNS-Challenge](https://github.com/microsoft/DNS-Challenge), synthetic test set without reverberation |
-| Echo | 14 tune, 40 test (microphone and loopback) | [AEC-Challenge](https://github.com/microsoft/AEC-Challenge) |
+| Noise reduction | 16 tune, 24 dev, 32 test (noisy and clean) | [DNS-Challenge](https://github.com/microsoft/DNS-Challenge), synthetic test set without reverberation |
+| Echo | 14 tune, 36 dev, 40 test (microphone and loopback) | [AEC-Challenge](https://github.com/microsoft/AEC-Challenge) |
 
 The repositories publish the data under CC BY 4.0 and the code and models
 (DNSMOS, AECMOS) under MIT. The DNS clips are built from other collections with

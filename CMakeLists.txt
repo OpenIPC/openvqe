@@ -29,6 +29,13 @@ endfunction()
 
 engine(passthrough ${E}/passthrough.c)
 
+# --- the engine this repository is for ---
+add_library(openvqe_core STATIC src/openvqe.c src/fft.c)
+target_include_directories(openvqe_core PUBLIC include PRIVATE src)
+target_compile_options(openvqe_core PRIVATE -Wall -Wextra -ffast-math)
+engine(openvqe ${E}/openvqe.c)
+target_link_libraries(openvqe PRIVATE openvqe_core m)
+
 # --- SpeexDSP, float and fixed ---
 file(WRITE ${CMAKE_BINARY_DIR}/speex/speexdsp_config_types.h
 "#include <stdint.h>
@@ -108,6 +115,13 @@ function(smoke name engine)
   add_test(NAME ${name} COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/smoke.py $<TARGET_FILE:${engine}> ${ARGN})
 endfunction()
 smoke(passthrough passthrough)
+add_executable(engine_test tests/engine.c)
+target_link_libraries(engine_test PRIVATE openvqe_core m)
+add_test(NAME engine COMMAND engine_test)
+foreach(r 8000 16000)
+  smoke(openvqe-ns-${r} openvqe --rate ${r} --expect noise=6)
+  smoke(openvqe-aec-${r} openvqe --rate ${r} --expect echo=6 --set ns=0 --set aec=1)
+endforeach()
 foreach(r 8000 16000)
   foreach(k float fixed)
     smoke(speex-ns-${k}-${r} speexdsp-${k} --rate ${r} --expect noise=6 --set ns=1 --set aec=0)

@@ -30,6 +30,7 @@ Scores are kept in `work/`, so a second run only does what changed.
 
 | Path | |
 |---|---|
+| `include/openvqe.h`, `src/` | the engine: echo cancellation and noise reduction, 8 and 16 kHz, floating point |
 | `engines/` | SpeexDSP, WebRTC (NS, AEC, AECM, AGC), RNNoise, GTCRN and a passthrough, one program each |
 | `bench/` | dataset list, test cases, scores, report |
 | `docs/protocol.md` | how to add an engine, in this repository or outside it |

@@ -38,7 +38,7 @@ is known there, and `estoi` and `sisdr` fall when an engine deletes them.
 the same clips, so small differences can be real inside overlapping intervals;
 compare per clip (`work/results.json`) before calling one better.
 
-Engines run at their defaults. `tune` clips are for setting them up; `test`
+Engines run at their defaults. `tune` and `dev` clips are for setting them up; `test`
 clips are only for reporting.
 
 `bench/check_metrics.py` damages clips in known ways (muted, clipped, dropped

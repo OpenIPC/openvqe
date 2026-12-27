@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: BSD-3-Clause
+ *   aec=0|1  aec_tail_ms  aec_max_delay_ms  aec_db   ns=0|1  ns_db */
+#define OVQ_ENGINE_NAME "openvqe"
+#include "ovq_host.h"
+#include "openvqe.h"
+static void *ovq_create(int rate, const OvqConfig *c, int *frame) {
+    OpenVqeConfig k;
+    openvqe_defaults(&k, rate);
+    k.aec = ovq_int(c, "aec", 0);
+    k.aec_tail_ms = ovq_int(c, "aec_tail_ms", k.aec_tail_ms);
+    k.aec_max_delay_ms = ovq_int(c, "aec_max_delay_ms", k.aec_max_delay_ms);
+    k.aec_suppress_db = ovq_int(c, "aec_db", k.aec_suppress_db);
+    k.ns = ovq_int(c, "ns", 1);
+    k.ns_suppress_db = ovq_int(c, "ns_db", k.ns_suppress_db);
+    const size_t n = openvqe_size(&k);
+    OpenVqe *v = n ? openvqe_init(malloc(n), &k) : NULL;
+    if (v) *frame = openvqe_frame(v);
+    return v;
+}
+static int ovq_process(void *st, const int16_t *near, const int16_t *far, int16_t *out) {
+    openvqe_process(st, near, far, out);
+    return 0;
+}
+static void ovq_destroy(void *st) {
+    if (getenv("OVQ_DEBUG")) fprintf(stderr, "delay %d ms\n", openvqe_delay_ms(st));
+    free(st);
+}
