@@ -13,9 +13,10 @@ to reach, [method.md](method.md) what the scores mean.
   nearest, AECM, XM, Axera, and TalkVQE V2 with its noise stage on, take more of
   the talker with it.
 - **It is not the best at everything.** With the delay known and noise reduction on
-  in all three, TalkVQE V2 and Rockchip remove 3 dB more on average, inside the
+  in all three, TalkVQE V2 and Rockchip remove 2 dB more on average, inside the
   error of 16 clips ([more below](#echo-and-noise-together)), and WebRTC AEC has a
-  slightly better echo rating. SigmaStar and
+  slightly better echo rating. In its first two seconds OpenVQE removes 5 dB, less
+  than [several others](#the-first-seconds-and-clocks-that-drift). SigmaStar and
   Rockchip rate better for other damage when both ends talk (`deg_mos`).
 - **Noise: OpenVQE keeps talkers a little clearer than the Hi3516EV200's
   engine at every level** (0.005 to 0.013 of ESTOI, small but beyond the error), with a
@@ -97,13 +98,13 @@ talker survives, with the echo as loud as they are, and 10 dB below.
 | Engine | removed, raw | removed, aligned | echo rating, raw | aligned | talker ESTOI, 0 dB | 10 dB |
 |---|---|---|---|---|---|---|
 | untouched | 0.0 dB | 0.0 dB | 1.88 | 1.88 | 0.60 | 0.81 |
-| **OpenVQE** | 20.5 dB | 20.5 dB | 4.20 | 4.17 | 0.67 | 0.87 |
-| **OpenVQE**, fixed point | 20.4 dB | 20.6 dB | 4.17 | 4.19 | 0.67 | 0.87 |
+| **OpenVQE** | 20.6 dB | 20.9 dB | 4.28 | 4.26 | 0.67 | 0.87 |
+| **OpenVQE**, fixed point | 20.7 dB | 20.9 dB | 4.28 | 4.29 | 0.66 | 0.87 |
 | SpeexDSP, fixed point | 3.2 dB | 3.9 dB | 3.49 | 3.94 | 0.64 | 0.85 |
 | SpeexDSP, float | 4.3 dB | 6.0 dB | 3.00 | 3.32 | 0.67 | 0.86 |
 | WebRTC AEC | 6.7 dB | 14.0 dB | 3.36 | 4.41 | 0.59 | 0.79 |
 | WebRTC AECM | 15.0 dB | 15.1 dB | 4.26 | 4.28 | 0.38 | 0.59 |
-| **OpenVQE** ² | 22.9 dB | 22.6 dB | 3.96 | 3.95 | 0.67 | 0.87 |
+| **OpenVQE** ² | 23.2 dB | 23.3 dB | 4.13 | 4.09 | 0.67 | 0.87 |
 | SpeexDSP, float ² | 9.0 dB | 12.4 dB | 2.74 | 3.14 | 0.70 | 0.86 |
 | WebRTC AEC and NS, float ² | 8.5 dB | 16.7 dB | 2.97 | 3.91 | 0.57 | 0.78 |
 | HiSilicon Hi3516EV200 | 2.9 dB | 7.6 dB | 2.97 | 3.76 | 0.61 | 0.81 |
@@ -128,11 +129,11 @@ most, clip by clip:
 
 | OpenVQE ² less the other | Rockchip 3A | TalkVQE V2 with `nr` |
 |---|---|---|
-| Removed, delay not known | **+21.9 dB** (+10.7 to +32.8) | +5.8 dB (−3.3 to +16.5) |
-| Removed, delay known | −2.9 dB (−12.2 to +4.5) | −2.8 dB (−8.4 to +2.5) |
-| Echo rating, delay not known | **+1.85** (+1.20 to +2.38) | **+0.95** (+0.44 to +1.52) |
-| Echo rating, delay known | +0.04 (−0.31 to +0.45) | +0.25 (−0.03 to +0.56) |
-| Both talk: other damage, delay known | −0.19 (−0.40 to +0.01) | −0.10 (−0.40 to +0.17) |
+| Removed, delay not known | **+22.2 dB** (+10.9 to +33.3) | +6.1 dB (−3.1 to +17.0) |
+| Removed, delay known | −2.2 dB (−11.5 to +5.1) | −2.2 dB (−7.7 to +3.4) |
+| Echo rating, delay not known | **+2.02** (+1.37 to +2.56) | **+1.11** (+0.56 to +1.71) |
+| Echo rating, delay known | +0.18 (−0.19 to +0.61) | **+0.40** (+0.06 to +0.74) |
+| Both talk: other damage, delay known | −0.19 (−0.41 to 0.00) | −0.10 (−0.40 to +0.15) |
 | Talker ESTOI, 0 dB | **+0.12** (+0.09 to +0.14) | **+0.09** (+0.07 to +0.12) |
 
 In brackets the 95 % interval; bold where it leaves out zero.
@@ -147,6 +148,88 @@ stayed within 0.01 to 0.03. It was built and tuned on `dev`. `test` had already
 shown us the gap, though not how to close it, and was scored twice: after the first
 time we found, on `dev`, that a talker in the first seconds could be taken for echo,
 and corrected that. No figure moved by more than 0.1 dB or 0.05 of a rating.
+
+### The first seconds, and clocks that drift
+
+What an engine does before it has learnt the echo, with the delay known except in the one
+column. The talker's columns are ESTOI and level, over the first 4 s from the
+talker's first word; after turns, over 4 s of both talking that follow 8 s of echo
+and 4 s of the talker alone.
+
+<!-- start -->
+| Engine | removed, 0–2 s | 2–4 s | 4–8 s | 4–8 s, delay unknown | talker from the start, 0 dB | 10 dB | after turns |
+|---|---|---|---|---|---|---|---|
+| untouched | 0.0 dB | 0.0 dB | 0.0 dB | 0.0 dB | 0.59, -0.0 dB | 0.80, 0.0 dB | 0.61, -0.0 dB |
+| **OpenVQE** | 5.3 dB | 14.4 dB | 17.6 dB | 19.5 dB | 0.63, -1.1 dB | 0.83, -0.3 dB | 0.70, -1.6 dB |
+| **OpenVQE**, fixed point | 5.7 dB | 14.7 dB | 17.3 dB | 19.1 dB | 0.63, -1.2 dB | 0.83, -0.3 dB | 0.70, -1.5 dB |
+| SpeexDSP, fixed point | 2.8 dB | 4.6 dB | 4.9 dB | 3.8 dB | 0.62, -0.5 dB | 0.81, -0.5 dB | 0.66, -0.6 dB |
+| SpeexDSP, float | 3.1 dB | 5.1 dB | 6.6 dB | 4.7 dB | 0.65, -0.5 dB | 0.83, -0.5 dB | 0.70, -0.5 dB |
+| WebRTC AEC | 8.3 dB | 14.0 dB | 13.9 dB | 7.7 dB | 0.62, -2.5 dB | 0.82, -1.4 dB | 0.61, -4.1 dB |
+| WebRTC AECM | 13.5 dB | 16.9 dB | 14.6 dB | 13.9 dB | 0.30, -9.2 dB | 0.41, -7.3 dB | 0.38, -8.4 dB |
+| **OpenVQE** ² | 7.7 dB | 18.8 dB | 21.8 dB | 23.0 dB | 0.62, -2.3 dB | 0.81, -1.0 dB | 0.69, -1.6 dB |
+| SpeexDSP, float ² | 4.6 dB | 10.6 dB | 13.9 dB | 10.4 dB | 0.66, -1.3 dB | 0.82, -1.1 dB | 0.73, -1.4 dB |
+| WebRTC AEC and NS, float ² | 13.2 dB | 19.5 dB | 17.3 dB | 10.0 dB | 0.59, -5.0 dB | 0.77, -3.1 dB | 0.60, -4.2 dB |
+| HiSilicon Hi3516EV200 | 6.2 dB | 6.0 dB | 6.2 dB | 2.7 dB | 0.59, -1.1 dB | 0.78, -0.7 dB | 0.65, -1.1 dB |
+| HiSilicon Hi3516CV610, classic | 6.2 dB | 6.2 dB | 6.3 dB | 2.7 dB | 0.59, -1.1 dB | 0.78, -0.7 dB | 0.65, -1.1 dB |
+| HiSilicon Hi3516CV610, TalkVQE V2 | 8.8 dB | 12.6 dB | 13.1 dB | 9.0 dB | 0.60, -1.8 dB | 0.80, -1.0 dB | 0.68, -1.7 dB |
+| HiSilicon Hi3516CV610, TalkVQE V2 ⁴ | 21.8 dB | 23.9 dB | 25.7 dB | 20.7 dB | 0.53, -8.2 dB | 0.70, -6.7 dB | 0.63, -5.0 dB |
+| XM | 13.5 dB | 16.8 dB | 14.6 dB | 13.9 dB | 0.30, -9.2 dB | 0.41, -7.3 dB | 0.37, -8.4 dB |
+| Axera | 13.3 dB | 17.6 dB | 16.4 dB | 15.4 dB | 0.31, -9.3 dB | 0.41, -7.8 dB | 0.36, -9.7 dB |
+| Rockchip 3A ² | -1.4 dB | 23.2 dB | 34.5 dB | 7.2 dB | 0.57, 4.4 dB | 0.73, 2.7 dB | 0.64, 4.3 dB |
+| SigmaStar | 12.8 dB | 20.0 dB | 19.6 dB | 11.4 dB | 0.63, -3.2 dB | 0.80, -2.2 dB | 0.69, -3.0 dB |
+| Novatek ² | 7.5 dB | 12.1 dB | 13.3 dB | 7.6 dB | 0.64, -1.5 dB | 0.81, -0.9 dB | 0.71, -0.9 dB |
+| Novatek, no leakage estimate ² | 9.0 dB | 16.8 dB | 19.9 dB | 10.2 dB | 0.61, -2.0 dB | 0.80, -1.0 dB | 0.66, -2.0 dB |
+<!-- /start -->
+
+And with the speaker's clock 200 ppm off the microphone's, either way, as two
+crystals can be:
+
+<!-- drift -->
+| Engine | removed, no drift | +200 ppm | −200 ppm | talker, no drift | +200 ppm | −200 ppm |
+|---|---|---|---|---|---|---|
+| untouched | 0.0 dB | 0.0 dB | 0.0 dB | 0.82 | 0.82 | 0.82 |
+| **OpenVQE** | 13.9 dB | 12.5 dB | 12.9 dB | 0.87 | 0.84 | 0.84 |
+| **OpenVQE**, fixed point | 14.0 dB | 12.4 dB | 13.0 dB | 0.87 | 0.83 | 0.84 |
+| SpeexDSP, fixed point | 4.1 dB | 0.5 dB | 0.4 dB | 0.87 | 0.78 | 0.79 |
+| SpeexDSP, float | 4.9 dB | 1.7 dB | 1.7 dB | 0.88 | 0.82 | 0.82 |
+| WebRTC AEC | 12.3 dB | 10.6 dB | 11.8 dB | 0.80 | 0.78 | 0.78 |
+| WebRTC AECM | 12.9 dB | 13.0 dB | 12.7 dB | 0.59 | 0.61 | 0.61 |
+| **OpenVQE** ² | 16.4 dB | 14.7 dB | 15.4 dB | 0.87 | 0.83 | 0.84 |
+| SpeexDSP, float ² | 11.6 dB | 8.0 dB | 7.2 dB | 0.89 | 0.83 | 0.83 |
+| WebRTC AEC and NS, float ² | 15.4 dB | 13.0 dB | 14.9 dB | 0.79 | 0.77 | 0.77 |
+| HiSilicon Hi3516EV200 | 9.7 dB | 7.1 dB | 7.5 dB | 0.83 | 0.82 | 0.82 |
+| HiSilicon Hi3516CV610, classic | 9.7 dB | 7.1 dB | 7.5 dB | 0.83 | 0.82 | 0.82 |
+| HiSilicon Hi3516CV610, TalkVQE V2 | 11.6 dB | 8.0 dB | 9.2 dB | 0.85 | 0.83 | 0.83 |
+| HiSilicon Hi3516CV610, TalkVQE V2 ⁴ | 21.1 dB | 14.4 dB | 15.9 dB | 0.78 | 0.76 | 0.76 |
+| XM | 12.9 dB | 13.0 dB | 12.7 dB | 0.59 | 0.61 | 0.61 |
+| Axera | 13.2 dB | 12.7 dB | 13.6 dB | 0.58 | 0.58 | 0.59 |
+| Rockchip 3A ² | 15.4 dB | 0.6 dB | 0.6 dB | 0.80 | 0.77 | 0.77 |
+| SigmaStar | 14.6 dB | 12.7 dB | 13.1 dB | 0.85 | 0.82 | 0.82 |
+| Novatek ² | 10.6 dB | 8.1 dB | 8.6 dB | 0.87 | 0.83 | 0.83 |
+| Novatek, no leakage estimate ² | 15.7 dB | 11.6 dB | 12.0 dB | 0.84 | 0.83 | 0.83 |
+<!-- /drift -->
+
+Clip by clip, against the 95 % interval:
+
+- **The first two seconds are OpenVQE's weak point.** It removes 5.3 dB. WebRTC AEC
+  and TalkVQE V2 remove 3 dB more, and with noise reduction on in both, TalkVQE
+  V2 14 dB more. From the third second OpenVQE is level with the first
+  two, and with TalkVQE V2 with noise reduction from the fifth.
+- **A talker from the first word** comes through as clear as with SpeexDSP, and
+  clearer than with any HiSilicon engine and Rockchip's. The engines that remove
+  most in those seconds take 5 to 10 dB off the talker: AECM, XM, Axera and
+  TalkVQE V2 with noise reduction.
+- **Drift costs every linear canceller something.** OpenVQE loses 1.0 to 1.4 dB,
+  after its filter was made to follow faster; SpeexDSP two thirds or more of what it
+  removed. The talker is less clear as well, 0.84 against 0.87 of ESTOI. TalkVQE V2 loses 2.4 to 3.6 dB, and 5 to 7 with noise reduction, which ends
+  its lead over OpenVQE. **Rockchip's stops cancelling: 15.4 dB without drift, 0.6
+  with it.** It also raises everything by 3 dB, which counts against what it removed.
+
+These cases have been run on `test` three times, for faults in the cases and not
+in an engine: first the recordings' own delay was left in, which
+engines that do not search for it cannot help; then the drifting echo came 20 ms late,
+which is further than Rockchip's looks. The faster filter (`FORGET`) was chosen on `dev`,
+where it was better in all versions of the cases, before the first run.
 
 ⁴ Echo with its `nr` stage on, which flatters the echo removed; in the noise
 table, its `pnr` stage in place of `nr`.

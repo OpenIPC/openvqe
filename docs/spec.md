@@ -32,7 +32,7 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | E2 | Talker ESTOI not worse than the reference at 0 and 10 dB | the same | met |
 | E3 | Raw within 1 dB of aligned: it finds the delay, up to 600 ms | the same | met |
 | E4 | Follows a delay that changes | `ctest -R engine` | met |
-| E5 | Echo removed, aligned, not worse than any vendor's, noise reduction on in all | the same as E1 | met: HiSilicon's TalkVQE V2 (Hi3516CV610) and Rockchip remove 3 dB more on average, inside the error of 16 clips; ahead of the others |
+| E5 | Echo removed, aligned, not worse than any vendor's, noise reduction on in all | the same as E1 | met: HiSilicon's TalkVQE V2 (Hi3516CV610) and Rockchip remove 2 dB more on average, inside the error of 16 clips; ahead of the others |
 | E6 | Playback from the first sample is not learnt as background noise, and silence does not move the delay | `ctest -R engine` | met |
 | E7 | Echo that follows the speaker only in loudness goes, and a talker who then speaks over it stays | `ctest -R overdriven` | met |
 | N1 | DNSMOS overall and ESTOI not worse than the reference, at every level | `reproduce.sh openvqe` | met: ESTOI is 0.005 to 0.013 higher, DNSMOS higher or level |
@@ -52,7 +52,9 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | F6 | Its scores not worse than the reference's, as in E1, E2 and N1 | `reproduce.sh openvqe-fixed` | met |
 | C4 | Its CPU not above SpeexDSP's in fixed point | `bench/cpu.py`, on a Hi3516CV300's ARM926 | met: 4.8 against 5.3 % for noise, 21.4 against 23.9 % for echo |
 | F4 | 48 kHz | | not written, not measured for any engine |
-| M1 | Scores for convergence time, delay drift and the whole chain | | not written |
+| E8 | Echo removed in the first 2 s, 2 to 4 and 4 to 8 s not less than the reference's | `reproduce.sh openvqe` | met: 5.3, 14.4 and 17.6 dB against 6.2, 6.0 and 6.2; the first is inside the error. WebRTC AEC and TalkVQE V2 are 3 dB better there |
+| E9 | A clock 200 ppm off costs at most 2 dB of the echo removed, and the talker's ESTOI is not worse than the reference's | the same | met: 1.3 dB at the most, 1.6 in fixed point |
+| M1 | Scores for the whole chain at once | | not written |
 
 ## How a change is judged
 
@@ -80,6 +82,10 @@ Gain control and high-pass were scored on `test` once. On `dev` a slow, even
 measure of the talker's level (0.8 s) held it best and moved the room least;
 one quicker to follow a louder voice sat 3 dB under its target. The Hi3516EV200
 engine's speed and target were chosen on `dev` too, the best of six.
+
+Following a drifting clock (`FORGET`, 0.0002 to 0.008) was chosen on `dev`: 2 to 3 dB
+more removed at 200 ppm, 0.3 more of echo rating without drift (0.1 on `test`), and no loss of the talker's
+ESTOI beyond 0.005. 0.015 removed a little more and cost a little more of the talker.
 
 The fixed-point engine was held against the floating-point one on `dev` until no
 score differed beyond the error, then scored on `test` once.
