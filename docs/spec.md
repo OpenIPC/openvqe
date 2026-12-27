@@ -52,7 +52,7 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | F6 | Its scores not worse than the reference's, as in E1, E2 and N1 | `reproduce.sh openvqe-fixed` | met |
 | C4 | Its CPU not above SpeexDSP's in fixed point | `bench/cpu.py`, on a Hi3516CV300's ARM926 | met: 4.8 against 5.3 % for noise, 21.4 against 23.9 % for echo |
 | F4 | 48 kHz | | not written, not measured for any engine |
-| E8 | Echo removed in the first 2 s, 2 to 4 and 4 to 8 s not less than the reference's | `reproduce.sh openvqe` | met: 5.3, 14.4 and 17.6 dB against 6.2, 6.0 and 6.2; the first is inside the error. WebRTC AEC and TalkVQE V2 are 3 dB better there |
+| E8 | Echo removed in the first 2 s, 2 to 4 and 4 to 8 s not less than the reference's | `reproduce.sh openvqe` | met: 5.3, 14.4 and 17.6 dB against 6.2, 6.0 and 6.2; the first is inside the error. WebRTC AEC and TalkVQE V2 are 3 dB better there, SigmaStar 8 |
 | E9 | A clock 200 ppm off costs at most 2 dB of the echo removed, and the talker's ESTOI is not worse than the reference's | the same | met: 1.3 dB at the most, 1.6 in fixed point |
 | M1 | Scores for the whole chain at once | | not written |
 

@@ -212,9 +212,9 @@ crystals can be:
 Clip by clip, against the 95 % interval:
 
 - **The first two seconds are OpenVQE's weak point.** It removes 5.3 dB. WebRTC AEC
-  and TalkVQE V2 remove 3 dB more, and with noise reduction on in both, TalkVQE
-  V2 14 dB more. From the third second OpenVQE is level with the first
-  two, and with TalkVQE V2 with noise reduction from the fifth.
+  and TalkVQE V2 remove 3 dB more, SigmaStar 8, and with noise reduction on in both,
+  TalkVQE V2 14. OpenVQE is level with the first two from the third second, and
+  with the others from the fifth.
 - **A talker from the first word** comes through as clear as with SpeexDSP, and
   clearer than with any HiSilicon engine and Rockchip's. The engines that remove
   most in those seconds take 5 to 10 dB off the talker: AECM, XM, Axera and
