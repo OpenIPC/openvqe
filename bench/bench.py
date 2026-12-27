@@ -38,6 +38,11 @@ def active_rms(x):
     e = (f ** 2).mean(1)
     return float(np.sqrt(e[e > e.max() * 1e-3].mean()) + 1e-12)
 
+def onset(x):
+    """0.1 s before the first 20 ms within 25 dB of the loudest"""
+    e = (x[:len(x) // 320 * 320].reshape(-1, 320) ** 2).mean(1)
+    return max(0, int(np.argmax(e > e.max() / 316)) * 320 - FS // 10)
+
 def bulk_delay(far, mic):
     """Samples by which the echo lags the reference, from whitened correlation."""
     n = 1 << int(np.ceil(np.log2(len(far) + len(mic))))
@@ -113,7 +118,43 @@ def prepare(split, limit):
                 g = min(1.0, 0.98 / np.abs(mic + t).max())
                 save(near, (mic + t) * g, FS); save(far, spk, FS); save(ref, t * g, FS)
             cases.append(dict(task='aec', cond=f'mix-ser{ser}', tag='mix', rate=FS, clip=k, near=str(near), far=str(far), ref=str(ref)))
+    # From cold: no time to converge, and people taking turns. Then two clocks
+    # that disagree, as when speaker and microphone have a crystal each.
+    from fractions import Fraction
+    for i, f in enumerate(echo[:limit]):
+        k = f.stem.split('_')[1]; b = work / f'aec/start/{k}'
+        mic, spk = load(f), load(f.with_name(f.name.replace('_mic', '_lpb')))
+        n = min(len(mic), len(spk)); mic, spk = mic[:n], spk[:n]
+        t = load(talk[i % len(talk)]); t = t[onset(t):]; t = np.tile(t, 3) / active_rms(t)
+        def put(task, cond, near, far, ref=None):
+            x = b.with_name(f'{k}_{task}_{cond}'); g = min(1.0, .98 / np.abs(near).max())
+            c = dict(task=task, cond=cond, tag=task, rate=FS, clip=k, near=f'{x}.near.wav', far=f'{x}.far.wav')
+            if ref is not None: c['ref'] = f'{x}.ref.wav'; save(pathlib.Path(c['ref']), ref * g, FS)
+            save(pathlib.Path(c['near']), near * g, FS); save(pathlib.Path(c['far']), far, FS)
+            made.append(c)
+        done = b.with_name(f'{k}.json')
+        if not done.exists():
+            made = []; o = onset(spk); m, x = mic[o:o + 8 * FS], spk[o:o + 8 * FS]; lvl = active_rms(m)
+            put('start', 'echo', m, x)
+            for ser in (0, 10):
+                r = t[:len(m)] * lvl * 10 ** (ser / 20); put('start', f'talk-ser{ser}', m + r, x, r)
+            # echo for 8 s, the talker alone for 4, then both for 4
+            q = 4 * FS; quiet = np.random.default_rng(int(k)).normal(size=q) * 1e-4
+            r = np.concatenate([np.zeros(len(m)), t[:2 * q] * lvl])
+            put('start', 'turns', np.concatenate([m, quiet, m[q:]])[:len(r)] + r[:len(m) + q + len(m[q:])], np.concatenate([x, np.zeros(q), x[q:]]), r[:len(m) + q + len(m[q:])])
+            for ppm in (0, 200, -200):
+                # the same echo twice over; in the last third somebody talks, 10 dB above it
+                # 20 ms late, so that the drift never puts it ahead of the speaker
+                m2, x2 = np.concatenate([np.zeros(FS // 50), np.tile(mic, 2)]), np.tile(spk, 2)
+                if ppm: u = Fraction(1000000 + ppm, 1000000); x2 = resample_poly(x2, u.numerator, u.denominator)
+                w = min(len(m2), len(x2)); m2, x2 = m2[:w], x2[:w]; a = w * 2 // 3
+                r = np.concatenate([np.zeros(a), np.tile(t, 3)[:w - a] * active_rms(m2[a:]) * 10 ** .5])
+                put('drift', f'ppm{ppm:+d}' if ppm else 'ppm0', m2 + r, x2, r)
+            done.write_text(json.dumps(made))
+        cases += json.loads(done.read_text())
     return cases
+
+AS = {'start': 'aec', 'drift': 'aec'}  # tasks that take an engine's echo settings
 
 # --- scores ---
 @functools.lru_cache(None)
@@ -191,6 +232,26 @@ def score_mix(c, out):
     a = (x @ ref) / (ref @ ref); e = x - a * ref
     return {'sisdr': 10 * np.log10(a * a * (ref @ ref) / (e @ e + 1e-20)), 'estoi': stoi(ref, x, FS, extended=True)}
 
+def talker(ref, x):
+    """what is left of a known talker"""
+    from pystoi import stoi
+    if (x ** 2).mean() < 1e-12: x = x + 1e-6 * np.random.default_rng(0).normal(size=len(x))
+    a = (x @ ref) / (ref @ ref); e = x - a * ref
+    return {'sisdr': 10 * np.log10(a * a * (ref @ ref) / (e @ e + 1e-20)), 'estoi': stoi(ref, x, FS, extended=True), 'kept': 20 * np.log10(abs(a) + 1e-3)}
+
+def gone(mic, x): return 10 * np.log10(((mic ** 2).mean() + 1e-12) / ((x ** 2).mean() + 1e-12))
+
+def score_start(c, out):
+    mic, x = load(c['near']), load(out); x = np.concatenate([x, np.zeros(max(0, len(mic) - len(x)))])
+    if c['cond'] == 'echo': return {f'erle_{b}': gone(mic[a * FS:b * FS], x[a * FS:b * FS]) for a, b in ((0, 2), (2, 4), (4, 8))}
+    ref = load(c['ref']); x, _ = align(x, ref)
+    return talker(ref[-4 * FS:], x[-4 * FS:]) if c['cond'] == 'turns' else talker(ref[:4 * FS], x[:4 * FS])
+
+def score_drift(c, out):
+    mic, ref, x = load(c['near']), load(c['ref']), load(out); a = len(mic) // 3
+    r = {'erle': gone(mic[a:2 * a - FS], x[a:2 * a - FS])}
+    x, _ = align(x, ref); return r | talker(ref[2 * a:], x[2 * a:])
+
 def score_aec(c, out):
     if c['tag'] == 'mix': return score_mix(c, out)
     # always against what was played, whatever alignment the engine was given
@@ -216,7 +277,7 @@ def job(a):
     sub = dict(root=str(ROOT), build=os.environ.get('OVQ_BUILD', str(ROOT / 'build')), python=sys.executable)
     words = [w.format(**sub) for w in eng['cmd']]
     files = [w for w in words + [c[k] for k in ('near', 'far', 'ref', 'played') if k in c] if os.path.isfile(w)]
-    cid = hashlib.sha256(json.dumps([name, words, eng[c['task']], c, [digest(f) for f in files + [__file__]]]).encode()).hexdigest()[:24]
+    cid = hashlib.sha256(json.dumps([name, words, eng[AS.get(c['task'], c['task'])], c, [digest(f) for f in files + [__file__]]]).encode()).hexdigest()[:24]
     kept = ROOT / 'work/scores' / f'{cid}.json'
     if kept.exists(): return json.loads(kept.read_text())
     r = run_case(name, eng, words, c, cid)
@@ -230,19 +291,20 @@ def run_case(name, eng, words, c, cid):
     out, st = d / f"{c['clip']}_{c['rate']}_{cid}.wav", d / f'{cid}.stats'
     cmd = words + ['--near', c['near'], '--out', str(out), '--stats', str(st)]
     if 'far' in c: cmd += ['--far', c['far']]
-    for k in eng[c['task']]: cmd += ['--set', k]
+    for k in eng[AS.get(c['task'], c['task'])]: cmd += ['--set', k]
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     base = {k: c[k] for k in ('task', 'cond', 'rate', 'clip')} | {'engine': name}
     if p.returncode == 3: return base | {'unsupported': True}
     if p.returncode: raise RuntimeError(f'{name} {cmd}: {p.returncode}\n{p.stderr[-400:]}')
-    return base | {'ns': score_ns, 'aec': score_aec, 'hpf': score_hpf, 'agc': score_agc}[c['task']](c, out)
+    return base | {'ns': score_ns, 'aec': score_aec, 'hpf': score_hpf, 'agc': score_agc, 'start': score_start, 'drift': score_drift}[c['task']](c, out)
 
 def ci(v, n=2000):
     v = np.asarray(v); g = np.random.default_rng(0)
     m = v[g.integers(0, len(v), (n, len(v)))].mean(1)
     return float(v.mean()), float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5))
 
-METRICS = {'ns': ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms'), 'aec': ('echo_mos', 'deg_mos', 'erle', 'sisdr', 'estoi'),
+METRICS = {'start': ('erle_2', 'erle_4', 'erle_8', 'estoi', 'sisdr', 'kept'), 'drift': ('erle', 'estoi', 'sisdr', 'kept'),
+           'ns': ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms'), 'aec': ('echo_mos', 'deg_mos', 'erle', 'sisdr', 'estoi'),
            'hpf': ('rumble_db', 'speech_db'), 'agc': ('level', 'clipped', 'room_db', 'estoi')}
 def report(rows):
     out = []
@@ -268,8 +330,8 @@ def main():
     eng = {}
     for f in [ROOT / 'bench/engines.json', *a.registry]: eng |= json.load(open(f))
     if a.engines: eng = {k: eng[k] for k in a.engines.split(',')}
-    cases = [c for c in prepare(a.split, a.limit) if a.task in (None, c['task'])]
-    jobs = [(n, e, c) for n, e in eng.items() for c in cases if c['task'] in e]
+    cases = [c for c in prepare(a.split, a.limit) if a.task is None or c['task'] in a.task.split(',')]
+    jobs = [(n, e, c) for n, e in eng.items() for c in cases if AS.get(c['task'], c['task']) in e]
     with cf.ProcessPoolExecutor(a.jobs) as ex:
         rows = list(ex.map(job, jobs, chunksize=4))
     json.dump(rows, open(a.out, 'w'), indent=0)

@@ -394,7 +394,7 @@ static void cancel(OpenVqe *v, const int32_t *d, const int32_t *x, int32_t *e, i
     inv(v, W, t);
     memset(t + h, 0, (size_t)h * 4);
     fwd(v, t, W);
-    const num a1 = mul(K(.0002), mk((uint32_t)M, 0)), a2 = sub(ONE, a1);
+    const num a1 = mul(K(.008), mk((uint32_t)M, 0)), a2 = sub(ONE, a1);
     for (int k = 0; k < N; k++) {
         const int32_t r = W[k].r >> (WQ - 12), i = W[k].i >> (WQ - 12);
         P[k] = most(add(mul(a2, P[k]), mul(a1, mk((uint32_t)(r * r) + (uint32_t)(i * i), -24))), bottom);
