@@ -97,13 +97,13 @@ talker survives, with the echo as loud as they are, and 10 dB below.
 | Engine | removed, raw | removed, aligned | echo rating, raw | aligned | talker ESTOI, 0 dB | 10 dB |
 |---|---|---|---|---|---|---|
 | untouched | 0.0 dB | 0.0 dB | 1.88 | 1.88 | 0.60 | 0.81 |
-| **OpenVQE** | 20.5 dB | 20.5 dB | 4.20 | 4.18 | 0.67 | 0.87 |
-| **OpenVQE**, fixed point | 20.4 dB | 20.5 dB | 4.21 | 4.23 | 0.67 | 0.87 |
+| **OpenVQE** | 20.5 dB | 20.5 dB | 4.20 | 4.17 | 0.67 | 0.87 |
+| **OpenVQE**, fixed point | 20.4 dB | 20.6 dB | 4.17 | 4.19 | 0.67 | 0.87 |
 | SpeexDSP, fixed point | 3.2 dB | 3.9 dB | 3.49 | 3.94 | 0.64 | 0.85 |
 | SpeexDSP, float | 4.3 dB | 6.0 dB | 3.00 | 3.32 | 0.67 | 0.86 |
 | WebRTC AEC | 6.7 dB | 14.0 dB | 3.36 | 4.41 | 0.59 | 0.79 |
 | WebRTC AECM | 15.0 dB | 15.1 dB | 4.26 | 4.28 | 0.38 | 0.59 |
-| **OpenVQE** ² | 22.9 dB | 22.7 dB | 3.96 | 3.95 | 0.67 | 0.87 |
+| **OpenVQE** ² | 22.9 dB | 22.6 dB | 3.96 | 3.95 | 0.67 | 0.87 |
 | SpeexDSP, float ² | 9.0 dB | 12.4 dB | 2.74 | 3.14 | 0.70 | 0.86 |
 | WebRTC AEC and NS, float ² | 8.5 dB | 16.7 dB | 2.97 | 3.91 | 0.57 | 0.78 |
 | HiSilicon Hi3516EV200 | 2.9 dB | 7.6 dB | 2.97 | 3.76 | 0.61 | 0.81 |
@@ -129,9 +129,9 @@ most, clip by clip:
 | OpenVQE ² less the other | Rockchip 3A | TalkVQE V2 with `nr` |
 |---|---|---|
 | Removed, delay not known | **+21.9 dB** (+10.7 to +32.8) | +5.8 dB (−3.3 to +16.5) |
-| Removed, delay known | −2.8 dB (−12.2 to +4.6) | −2.8 dB (−8.3 to +2.5) |
-| Echo rating, delay not known | **+1.85** (+1.20 to +2.38) | **+0.95** (+0.43 to +1.51) |
-| Echo rating, delay known | +0.04 (−0.31 to +0.45) | +0.25 (−0.03 to +0.57) |
+| Removed, delay known | −2.9 dB (−12.2 to +4.5) | −2.8 dB (−8.4 to +2.5) |
+| Echo rating, delay not known | **+1.85** (+1.20 to +2.38) | **+0.95** (+0.44 to +1.52) |
+| Echo rating, delay known | +0.04 (−0.31 to +0.45) | +0.25 (−0.03 to +0.56) |
 | Both talk: other damage, delay known | −0.19 (−0.40 to +0.01) | −0.10 (−0.40 to +0.17) |
 | Talker ESTOI, 0 dB | **+0.12** (+0.09 to +0.14) | **+0.09** (+0.07 to +0.12) |
 
@@ -141,10 +141,12 @@ An earlier version was 9.1 dB behind TalkVQE V2 at a known delay. On some clips 
 speaker distorts or moves so much that no linear filter finds the echo, and
 nothing else looked for it. Now the engine also follows how the microphone's
 loudness moves with the speaker's (`unfound()` in `src/openvqe.c`). That removes
-5.9 dB more, 6.3 with noise reduction, and has a price: when both ends talk, the
+5.9 dB more, 6.2 with noise reduction, and has a price: when both ends talk, the
 rating for other damage fell by 0.1. The echo rating and the talker's ESTOI
-stayed within 0.01 to 0.03. It was built and tuned on `dev`, then scored on
-`test` once. `test` had already shown us the gap, though not how to close it.
+stayed within 0.01 to 0.03. It was built and tuned on `dev`. `test` had already
+shown us the gap, though not how to close it, and was scored twice: after the first
+time we found, on `dev`, that a talker in the first seconds could be taken for echo,
+and corrected that. No figure moved by more than 0.1 dB or 0.05 of a rating.
 
 ⁴ Echo with its `nr` stage on, which flatters the echo removed; in the noise
 table, its `pnr` stage in place of `nr`.
@@ -200,7 +202,7 @@ Noise reduction:
 | Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 | HiSilicon Hi3516CV300 ³ |
 |---|---|---|---|---|---|---|
 | **OpenVQE** | 0.7 % | 1.1 % | 1.0 % | 1.3 % | 1.1 % |  |
-| **OpenVQE**, fixed point |  | 3.1 % |  |  |  | 4.8 % |
+| **OpenVQE**, fixed point |  | 3.1 % |  |  |  | 4.7 % |
 | SpeexDSP, fixed point | 1.1 % | 1.9 % | 2.1 % | 2.1 % | 1.9 % | 5.3 % |
 | SpeexDSP, float | 1.7 % | 3.0 % | 2.5 % | 3.3 % | 2.8 % |  |
 | WebRTC NS, fixed point | 1.3 % | 2.2 % | 2.4 % | 2.4 % | 2.2 % | 5.6 % |

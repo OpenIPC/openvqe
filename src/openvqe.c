@@ -22,9 +22,8 @@
 #define FK0 4  /* bins the delay finder looks at: 250 to 2200 Hz */
 #define FK 32
 #define EPS 1e-9f
-#define BANDS 16 /* of 4 bins, from B0: 190 to 4200 Hz at 16 kHz */
+#define BANDS 16 /* of 4 bins, from B0: 190 to 4200 Hz */
 #define B0 3
-#define B1 (B0 + 4 * BANDS)
 #define LMAX (HMAX / 4) /* what the limiter looks ahead */
 #define CEIL .891f       /* its ceiling, -1 dBFS */
 #ifdef OVQ_TUNE /* experiments only */
@@ -302,16 +301,17 @@ static void residual(OpenVqe *v, const cpx *D, const cpx *E, const cpx *Y) {
  * the microphone's bands move as the speaker's do, what is left is taken for
  * echo and pushed down hard. */
 static void unfound(OpenVqe *v, const cpx *D, const cpx *E) {
+    const int bands = v->k < B0 + 4 * BANDS ? (v->k - B0) / 4 : BANDS; /* 15 at 8 kHz */
     const cpx *X = v->X + v->xat * KMAX;
     float now = 0, usual = 0, left = 0, may = EPS, hiss = EPS;
-    for (int k = B0; k < B1; k++) {
+    for (int k = B0; k < B0 + 4 * bands; k++) {
         now += v->env[k]; usual += v->usual[k];
         left += pw(E[k]); may += v->follow[k] * v->env[k]; hiss += v->noise[k];
     }
     const int hear = now > .01f * usual && now > 1e-5f;
     v->seen += hear && v->seen < 255;
     const float slow = 1.f / (float)(1 << (31 - __builtin_clz((unsigned)v->seen + 1)));
-    if (hear) for (int b = 0; b < BANDS; b++) {
+    if (hear) for (int b = 0; b < bands; b++) {
         float m = 0, f = 0;
         for (int k = B0 + 4 * b; k < B0 + 4 * b + 4; k++) { m += pw(D[k]); f += v->env[k]; }
         v->band[b].mic += .3f * (m - v->band[b].mic); v->band[b].far += .3f * (f - v->band[b].far);
@@ -327,7 +327,7 @@ static void unfound(OpenVqe *v, const cpx *D, const cpx *E) {
     const float room = 2.f - left / (8.f * may), wide = room < 0 ? 0 : room > 1 ? 1 : room;
     v->open = wide < v->open + .1f ? wide : v->open + .1f;
     float mm = EPS, ff = EPS, mf = 0;
-    for (int b = 0; b < BANDS; b++) {
+    for (int b = 0; b < bands; b++) {
         if (wide <= 0 && left > 4.f * hiss) v->band[b].mf *= 1.f - 1.f / 64;
         mm += v->band[b].mm; ff += v->band[b].ff; mf += v->band[b].mf;
     }

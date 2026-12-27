@@ -24,7 +24,6 @@
 #define CEIL 1868562            /* -1 dBFS */
 #define BANDS 16
 #define B0 3
-#define B1 (B0 + 4 * BANDS)
 #define EPS mk(4398, 0)         /* 1e-9 of full scale squared, Q42 */
 #define WQ 25                   /* the filter's weights */
 #define WTOP (1 << 28)
@@ -446,18 +445,19 @@ INL int32_t lg(num a) { /* log2 in Q8, good to .09: 0 is as quiet as it gets */
     return a ? (((int32_t)(a >> 16) - BIAS + 15) * 256) + (int32_t)((a & 0x7fff) >> 7) : 0;
 }
 static void unfound(OpenVqe *v, const cpi *D, const cpi *E) {
+    const int bands = v->k < B0 + 4 * BANDS ? (v->k - B0) / 4 : BANDS; /* 15 at 8 kHz */
     const cps *X = v->X + v->xat * KMAX;
     const int xs = v->xs[v->xat];
     const num quiet = mk(43980440, 0), tiny = mk(4398, 10); /* 1e-5 and 1e-6 of full scale */
     num now = 0, usual = 0, left = 0, may = EPS, hiss = EPS;
-    for (int k = B0; k < B1; k++) {
+    for (int k = B0; k < B0 + 4 * bands; k++) {
         now = add(now, v->env[k]); usual = add(usual, v->usual[k]);
         left = add(left, pw(E[k].r, E[k].i)); may = add(may, mul(v->follow[k], v->env[k])); hiss = add(hiss, v->noise[k]);
     }
     const int hear = now > mul(K(.01), usual) && now > quiet;
     v->seen += hear && v->seen < 255;
     const int slow = 31 - __builtin_clz((uint32_t)v->seen + 1);
-    if (hear) for (int b = 0; b < BANDS; b++) {
+    if (hear) for (int b = 0; b < bands; b++) {
         num m = 0, f = 0;
         for (int k = B0 + 4 * b; k < B0 + 4 * b + 4; k++) { m = add(m, pw(D[k].r, D[k].i)); f = add(f, v->env[k]); }
         v->band[b].mic = mix(v->band[b].mic, m, K(.3)); v->band[b].far = mix(v->band[b].far, f, K(.3));
@@ -474,7 +474,7 @@ static void unfound(OpenVqe *v, const cpi *D, const cpi *E) {
     v->open = wide < v->open + 3277 ? wide : v->open + 3277;
     int64_t mm = 1, ff = 1, mf = 0;
     const int talk = !wide && left > mul(K(4.), hiss);
-    for (int b = 0; b < BANDS; b++) {
+    for (int b = 0; b < bands; b++) {
         if (talk) v->band[b].mf -= v->band[b].mf >> 6;
         mm += v->band[b].mm; ff += v->band[b].ff; mf += v->band[b].mf;
     }
