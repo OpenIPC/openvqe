@@ -3,7 +3,8 @@
 #define OVQ_FFT_H
 #define OVQ_NMAX 256
 typedef struct { float r, i; } cpx;
-typedef struct { int n; cpx w[OVQ_NMAX / 2], rw[OVQ_NMAX / 4 + 1]; } Fft;
+/* w: the twiddles of every pass, 6 for each quarter of a butterfly row */
+typedef struct { int n; float w[OVQ_NMAX], rr[OVQ_NMAX / 4 + 1], ri[OVQ_NMAX / 4 + 1]; } Fft;
 /* n: a power of two up to OVQ_NMAX. n / 2 + 1 bins. */
 void fft_init(Fft *f, int n);
 void fft_fwd(const Fft *f, const float *x, cpx *X);

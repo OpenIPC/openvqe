@@ -12,10 +12,11 @@ to reach, [method.md](method.md) what the scores mean.
 - **It is not the best at everything.** With the delay known, Rockchip removes
   11 dB more on average (just inside the error of 16 clips), and WebRTC AEC has a slightly better echo rating. SigmaStar and
   Rockchip rate better for other damage when both ends talk (`deg_mos`).
-- **Noise: OpenVQE is level with the vendors on DNSMOS, not ahead**, and gives up
-  0.01 to 0.02 of ESTOI to HiSilicon and SpeexDSP. No vendor is clearly ahead of
-  plain SpeexDSP. RNNoise and GTCRN score far higher; RNNoise needs 17 to 32 %
-  of a core.
+- **Noise: OpenVQE keeps talkers a little clearer than HiSilicon's engine at
+  every level** (0.005 to 0.013 of ESTOI, small but beyond the error), with a
+  DNSMOS as good or better, for 1.1 instead of 1.8 % of the same core. No vendor
+  is clearly ahead of plain SpeexDSP. RNNoise and GTCRN score far higher;
+  RNNoise needs 17 to 32 % of a core.
 - **No engine tested helped a speech recogniser.** It made the fewest mistakes
   on untouched sound.
 
@@ -27,7 +28,7 @@ DNSMOS overall / ESTOI on 32 held-out clips. Higher is better.
 | Engine | −5 dB | 5 dB | 15 dB | quiet talker |
 |---|---|---|---|---|
 | untouched | 1.50 / 0.47 | 2.20 / 0.72 | 2.81 / 0.89 | 2.20 / 0.72 |
-| **OpenVQE** | 1.75 / 0.45 | 2.49 / 0.71 | 2.87 / 0.88 | 2.48 / 0.71 |
+| **OpenVQE** | 1.70 / 0.48 | 2.54 / 0.73 | 2.92 / 0.90 | 2.54 / 0.73 |
 | SpeexDSP, fixed point | 1.58 / 0.48 | 2.46 / 0.73 | 2.89 / 0.89 | 2.46 / 0.71 |
 | SpeexDSP, float | 1.58 / 0.49 | 2.47 / 0.73 | 2.89 / 0.89 | 2.46 / 0.71 |
 | WebRTC NS, fixed point | 1.68 / 0.46 | 2.47 / 0.70 | 2.83 / 0.86 | 2.46 / 0.70 |
@@ -54,7 +55,7 @@ of the difference from untouched sound:
 | Engine | 5 dB | −5 dB |
 |---|---|---|
 | untouched | 3.3 % | 20.9 % |
-| **OpenVQE** | 6.5 % (+0.0 to +8.5) | 30.8 % (+5.3 to +14.7) |
+| **OpenVQE** | 6.0 % (-0.6 to +8.2) | 28.3 % (+2.9 to +12.8) |
 | SpeexDSP, fixed point | 4.1 % (-0.5 to +2.4) | 24.4 % (+0.7 to +6.2) |
 | WebRTC NS, fixed point | 3.4 % (-1.2 to +1.5) | 23.1 % (-1.0 to +5.2) |
 | RNNoise 0.1.1 | 5.7 % (+0.4 to +4.5) | 42.5 % (+15.9 to +27.6) |
@@ -74,7 +75,7 @@ talker survives, with the echo as loud as they are, and 10 dB below.
 | Engine | removed, raw | removed, aligned | echo rating, raw | aligned | talker ESTOI, 0 dB | 10 dB |
 |---|---|---|---|---|---|---|
 | untouched | 0.0 dB | 0.0 dB | 1.88 | 1.88 | 0.60 | 0.81 |
-| **OpenVQE** | 14.6 dB | 14.5 dB | 4.17 | 4.16 | 0.68 | 0.87 |
+| **OpenVQE** | 14.6 dB | 14.6 dB | 4.16 | 4.15 | 0.67 | 0.87 |
 | SpeexDSP, fixed point | 3.2 dB | 3.9 dB | 3.49 | 3.94 | 0.64 | 0.85 |
 | SpeexDSP, float | 4.3 dB | 6.0 dB | 3.00 | 3.32 | 0.67 | 0.86 |
 | WebRTC AEC | 6.7 dB | 14.0 dB | 3.36 | 4.41 | 0.59 | 0.79 |
@@ -100,7 +101,7 @@ Noise reduction:
 <!-- cpu-ns -->
 | Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 |
 |---|---|---|---|---|---|
-| **OpenVQE** | 1.9 % | 3.0 % | 2.7 % | 3.4 % | 2.9 % |
+| **OpenVQE** | 0.7 % | 1.1 % | 1.0 % | 1.3 % | 1.2 % |
 | SpeexDSP, fixed point | 1.1 % | 1.9 % | 2.1 % | 2.1 % | 1.9 % |
 | SpeexDSP, float | 1.7 % | 2.9 % | 2.5 % | 3.3 % | 3.0 % |
 | WebRTC NS, fixed point | 1.3 % | 2.2 % | 2.4 % | 2.4 % | 2.2 % |
@@ -118,7 +119,7 @@ Echo cancellation:
 <!-- cpu-aec -->
 | Engine | Rockchip RV1109 | HiSilicon Hi3516EV300 | Novatek NT98566 | SigmaStar SSC33x | HiSilicon Hi3516AV300 |
 |---|---|---|---|---|---|
-| **OpenVQE** | 4.7 % | 7.6 % | 7.4 % | 8.5 % | 7.0 % |
+| **OpenVQE** | 3.2 % | 5.3 % | 4.6 % | 6.0 % | 5.3 % |
 | SpeexDSP, fixed point | 5.2 % | 8.5 % | 8.2 % | 9.5 % | 8.4 % |
 | SpeexDSP, float | 5.1 % | 8.4 % | 8.4 % | 9.4 % | 8.2 % |
 | WebRTC AEC | 6.2 % | 10.3 % | 9.3 % | 11.5 % | 10.4 % |
@@ -141,7 +142,7 @@ Vendor libraries count whole, including stages we did not use.
 <!-- size -->
 | What | Code and constants | In a compressed image |
 |---|---|---|
-| **OpenVQE**, noise and echo | 24 KB | 18 KB |
+| **OpenVQE**, noise and echo | 33 KB | 23 KB |
 | SpeexDSP, fixed point, noise and echo | 85 KB | 72 KB |
 | SpeexDSP, float, noise and echo | 74 KB | 50 KB |
 | WebRTC NS, NSX, AEC and AECM | 166 KB | 119 KB |

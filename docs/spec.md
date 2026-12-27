@@ -32,11 +32,11 @@ of engines.
 | E4 | Follows a delay that changes | `ctest -R engine` | met |
 | E5 | Echo removed, aligned, not worse than any vendor's | the same as E1 | borderline: Rockchip averages 11 dB more, just inside the error of 16 clips; level with the others |
 | E6 | Playback from the first sample is not learnt as background noise, and silence does not move the delay | `ctest -R engine` | met |
-| N1 | DNSMOS overall and ESTOI not worse than the reference, at every level | `reproduce.sh openvqe` | **not met**: DNSMOS is, ESTOI is 0.01 to 0.02 lower |
-| N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not shown: 2 points above it at both levels, within the error of 32 clips |
-| C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | **not met**: 3.0 against 1.8 % |
-| C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | level: both 7.6 % |
-| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 18 KB; its noise library alone is 22 KB |
+| N1 | DNSMOS overall and ESTOI not worse than the reference, at every level | `reproduce.sh openvqe` | met: ESTOI is 0.005 to 0.013 higher, DNSMOS higher or level |
+| N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not shown: 1.6 points above it at 5 dB, 0.3 below at −5 dB, both within the error of 32 clips |
+| C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.1 against 1.8 % |
+| C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | met: 5.3 against 7.6 % |
+| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 23 KB against 51 KB |
 | R1 | Silence, full scale and a missing reference do no harm | `ctest -R engine` | met |
 | R2 | Builds and passes on x86-64, Cortex-A7, ARM926 and MIPS | CI | met |
 | P1 | A clean clone gives the published scores | `reproduce.sh`, in CI | met |
@@ -57,11 +57,17 @@ of engines.
    `bench/report.py --add`.
 3. Never choose anything by looking at `test`.
 
-The engine has been scored on `test` twice. The second time followed four bug
+The engine has been scored on `test` three times. The second time followed four bug
 fixes from code review, one with a constant (`LOWB`) chosen on `dev`. On `dev`
 they took off 0.5 dB more echo but cost 0.2 of echo rating: the engine used to
 take early echo for background noise and leave it in as a steady hiss, which
 AECMOS rates above a quieter, less even remainder.
+
+The third time followed a new noise gain and a faster FFT and gain loop. On
+`dev` the log-spectral gain in place of Wiener's, with a speech prior of 10 dB
+instead of 15, gave 0.015 to 0.021 more ESTOI at 16 kHz, with DNSMOS higher or
+at most 0.02 lower. Each does part of it: `ns LSA=0` and `ns PRIOR=31.6` in
+`bench/tune.json`.
 
 `dev` and `test` share no recording. Where `test` was looked at before a rule
 existed here, the page says which split a setting came from.

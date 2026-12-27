@@ -152,95 +152,6 @@
    "aec_tail_ms=200"
   ]
  },
- "ns chosen": {
-  "cmd": [
-   "env",
-   "{build}/openvqe_tune"
-  ],
-  "ns": [
-   "ns=1"
-  ]
- },
- "ns DD=.98": {
-  "cmd": [
-   "env",
-   "DD=.98",
-   "{build}/openvqe_tune"
-  ],
-  "ns": [
-   "ns=1"
-  ]
- },
- "ns DD=.92": {
-  "cmd": [
-   "env",
-   "DD=.92",
-   "{build}/openvqe_tune"
-  ],
-  "ns": [
-   "ns=1"
-  ]
- },
- "ns NUP=.1": {
-  "cmd": [
-   "env",
-   "NUP=.1",
-   "{build}/openvqe_tune"
-  ],
-  "ns": [
-   "ns=1"
-  ]
- },
- "ns NUP=.4": {
-  "cmd": [
-   "env",
-   "NUP=.4",
-   "{build}/openvqe_tune"
-  ],
-  "ns": [
-   "ns=1"
-  ]
- },
- "ns NBIAS=1.5": {
-  "cmd": [
-   "env",
-   "NBIAS=1.5",
-   "{build}/openvqe_tune"
-  ],
-  "ns": [
-   "ns=1"
-  ]
- },
- "ns NBIAS=2": {
-  "cmd": [
-   "env",
-   "NBIAS=2",
-   "{build}/openvqe_tune"
-  ],
-  "ns": [
-   "ns=1"
-  ]
- },
- "ns 15 dB": {
-  "cmd": [
-   "env",
-   "{build}/openvqe_tune"
-  ],
-  "ns": [
-   "ns=1",
-   "ns_db=15"
-  ]
- },
- "ns 25 dB": {
-  "cmd": [
-   "env",
-   "{build}/openvqe_tune"
-  ],
-  "ns": [
-   "ns=1",
-   "ns_db=25"
-  ]
- },
  "aec LOWB=1": {
   "cmd": [
    "env",
@@ -294,6 +205,136 @@
   "aec": [
    "aec=1",
    "ns=0"
+  ]
+ },
+ "ns chosen": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns DD=.98": {
+  "cmd": [
+   "env",
+   "DD=.98",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns DD=.92": {
+  "cmd": [
+   "env",
+   "DD=.92",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns NUP=.1": {
+  "cmd": [
+   "env",
+   "NUP=.1",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns NUP=.4": {
+  "cmd": [
+   "env",
+   "NUP=.4",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns 15 dB": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1",
+   "ns_db=15"
+  ]
+ },
+ "ns 25 dB": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1",
+   "ns_db=25"
+  ]
+ },
+ "ns LSA=0": {
+  "cmd": [
+   "env",
+   "LSA=0",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns LSA=0 PRIOR=31.6": {
+  "cmd": [
+   "env",
+   "LSA=0",
+   "PRIOR=31.6",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns DD=.94": {
+  "cmd": [
+   "env",
+   "DD=.94",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns PRIOR=5": {
+  "cmd": [
+   "env",
+   "PRIOR=5",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns PRIOR=15": {
+  "cmd": [
+   "env",
+   "PRIOR=15",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "ns PRIOR=31.6": {
+  "cmd": [
+   "env",
+   "PRIOR=31.6",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
   ]
  }
 }
