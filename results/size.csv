@@ -1,5 +1,5 @@
 engine,code_bytes,squashfs_bytes
-openvqe,40164,27563
+openvqe,41652,28567
 speexdsp-fixed,84940,72358
 speexdsp-float,73836,50234
 webrtc,165956,118838
@@ -10,5 +10,5 @@ axera,182312,92389
 goke-talkv2,186852,89932
 rockchip-3a,65792,30258
 gtcrn,130284,110401
-openvqe-fixed,41872,30033
+openvqe-fixed,43664,31117
 hisi-cv610-talkv2,305036,158848
