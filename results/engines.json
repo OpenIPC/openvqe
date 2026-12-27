@@ -66,11 +66,35 @@
   "what": "`engines/gtcrn_net.h`, the same weights",
   "where": "x86-64"
  },
+ "hisi-cv300": {
+  "label": "HiSilicon Hi3516CV300",
+  "what": "`libhive_ANR.so` 9f0b5196…, `libhive_AEC.so` 1ee8201d…, `libhive_AGC.so` 023fd703…",
+  "where": "Hi3516CV300, CPU only",
+  "set": "as the Hi3516EV200's"
+ },
  "hisi-ev200": {
-  "label": "HiSilicon",
+  "label": "HiSilicon Hi3516EV200",
   "what": "`libhive_ANR.so` 2824cc44…, `libhive_AEC.so` b32b6a22…, `libhive_AGC.so` 85b3a1bc…, `libhive_HPF.so` a63db709…",
   "where": "QEMU",
   "set": "gain: target −3, 24 dB, speed 3"
+ },
+ "hisi-cv610": {
+  "label": "HiSilicon Hi3516CV610, classic",
+  "what": "`libvqe_anr.so` 86b797bf…, `libvqe_aec.so` 86e48ccc…, `libvqe_agc.so` 00e4076e…, `libvqe_hpf.so` 38e05843…",
+  "where": "QEMU",
+  "set": "as the Hi3516EV200's"
+ },
+ "hisi-cv610-talkv2": {
+  "label": "HiSilicon Hi3516CV610, TalkVQE V2",
+  "what": "`libvqe_talkv2.so` f000cdaa…",
+  "where": "QEMU",
+  "set": "defaults: noise `nr`, echo `aec`, gain `agc`"
+ },
+ "hisi-cv610-talkv2-pnr": {
+  "label": "HiSilicon Hi3516CV610, TalkVQE V2 ⁴",
+  "what": "the same",
+  "where": "QEMU",
+  "set": "defaults: noise `pnr`, echo `aec` and `nr`"
  },
  "goke-pnr": {
   "label": "Goke, one stage ¹",
@@ -118,7 +142,7 @@
   "set": "and `leak_est=0`"
  },
  "hisi-cv500": {
-  "label": "HiSilicon, for Hi3516AV300",
+  "label": "HiSilicon Hi3516AV300",
   "what": "`libhive_ANR.so` 2f4edc18…, `libhive_AEC.so` cfa4c590…",
   "where": "Hi3516AV300, CPU only"
  }
