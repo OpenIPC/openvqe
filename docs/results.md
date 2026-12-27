@@ -8,11 +8,13 @@ to reach, [method.md](method.md) what the scores mean.
 - **Echo: OpenVQE beats the Hi3516EV200's engine on echo removed, echo rating
   and talker clarity, whether or not the echo's delay is known.** The
   Hi3516CV610's new canceller is much better than that one, and
-  [still behind](#hisilicon-by-generation) when the delay is not known. With an unknown
-  delay it removes more than any engine that keeps the talker intelligible.
-  AECM, XM and Axera remove as much, and the talker with it.
-- **It is not the best at everything.** With the delay known, Rockchip removes
-  11 dB more on average (just inside the error of 16 clips), and WebRTC AEC has a slightly better echo rating. SigmaStar and
+  [still behind](#hisilicon-by-generation) when the delay is not known. With
+  an unknown delay OpenVQE removes more than any engine that keeps the talker as
+  intelligible. AECM, XM, Axera, and TalkVQE V2 with its noise stage on, remove as
+  much or more, and more of the talker with it.
+- **It is not the best at everything.** With the delay known, and their own noise
+  reduction on, TalkVQE V2 and Rockchip remove 11 dB more on average (Rockchip's
+  just inside the error of 16 clips), and WebRTC AEC has a slightly better echo rating. SigmaStar and
   Rockchip rate better for other damage when both ends talk (`deg_mos`).
 - **Noise: OpenVQE keeps talkers a little clearer than the Hi3516EV200's
   engine at every level** (0.005 to 0.013 of ESTOI, small but beyond the error), with a
