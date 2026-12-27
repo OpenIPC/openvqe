@@ -13,7 +13,7 @@ SKIP = {'level', 'delay_ms', 'sig', 'bak', 'pesq'}
 ref, rows = sys.argv[1], [r for f in sys.argv[2:] for r in json.load(open(f)) if not r.get('unsupported')]
 by = collections.defaultdict(dict)
 for r in rows: by[(r['task'], r['cond'], r['rate'], r['engine'])][r['clip']] = r
-for task in ('ns', 'aec', 'hpf', 'agc'):
+for task in METRICS:
     engines = [e for e in dict.fromkeys(r['engine'] for r in rows if r['task'] == task) if e != ref]
     ms = [m for m in METRICS[task] if m not in SKIP]
     if not engines: continue

@@ -12,12 +12,12 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCORES, CPU, PAGE = ROOT / 'results/scores.csv', ROOT / 'results/cpu.csv', ROOT / 'docs/results.md'
 KEY = ('engine', 'task', 'cond', 'rate', 'clip')
-VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle', 'rumble_db', 'speech_db', 'level', 'clipped', 'room_db')
+VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle', 'rumble_db', 'speech_db', 'level', 'clipped', 'room_db', 'erle_2', 'erle_4', 'erle_8', 'kept')
 SIZES = {'openvqe': '**OpenVQE**, all of it', 'openvqe-fixed': '**OpenVQE**, fixed point, all of it', 'speexdsp-fixed': 'SpeexDSP, fixed point, noise and echo', 'speexdsp-float': 'SpeexDSP, float, noise and echo',
          'webrtc': 'WebRTC NS, NSX, AEC and AECM', 'rnnoise01': 'RNNoise 0.1.1', 'gtcrn': 'GTCRN, 16-bit C', 'hisi-noise': 'HiSilicon Hi3516EV200, noise', 'hisi-echo': 'HiSilicon Hi3516EV200, echo', 'hisi-cv610-talkv2': 'HiSilicon Hi3516CV610 TalkVQE V2, whole library',
          'axera': 'Axera, whole library', 'goke-talkv2': 'Goke, whole library', 'rockchip-3a': 'Rockchip 3A, whole library'}
 # mean over a condition; one clip may move by more
-TOL = {'ovrl': .03, 'sig': .03, 'bak': .03, 'pesq': .03, 'estoi': .005, 'sisdr': .2, 'delay_ms': 1, 'echo_mos': .1, 'deg_mos': .1, 'erle': .3, 'rumble_db': .1, 'speech_db': .05, 'level': .2, 'clipped': .01, 'room_db': .3}
+TOL = {'ovrl': .03, 'sig': .03, 'bak': .03, 'pesq': .03, 'estoi': .005, 'sisdr': .2, 'delay_ms': 1, 'echo_mos': .1, 'deg_mos': .1, 'erle': .3, 'rumble_db': .1, 'speech_db': .05, 'level': .2, 'clipped': .01, 'room_db': .3, 'erle_2': .3, 'erle_4': .3, 'erle_8': .3, 'kept': .1}
 
 def load():
     if not SCORES.exists(): return {}
@@ -75,6 +75,16 @@ def tables():
             q = [m[e, 'agc', c, '16000'] for c in ('in-46', 'in-36', 'in-26', 'in-16', 'shout')]
             lv.append(f'| {label(e)} | ' + ' | '.join(f'{x["level"]:.1f}' for x in q) + f' | {q[2]["room_db"]:.1f} dB | {q[2]["estoi"]:.2f} |')
     t['highpass'], t['level'] = hp, lv
+    st = ['| Engine | removed, 0–2 s | 2–4 s | 4–8 s | 4–8 s, delay unknown | talker from the start, 0 dB | 10 dB | after turns |', '|---' * 8 + '|']
+    dr = ['| Engine | removed, no drift | +200 ppm | −200 ppm | talker, no drift | +200 ppm | −200 ppm |', '|---' * 7 + '|']
+    for e in names:
+        if q := m.get((e, 'start', 'echo', '16000')):
+            t3 = [m[e, 'start', c, '16000'] for c in ('talk-ser0', 'talk-ser10', 'turns')]
+            st.append(f'| {label(e)} | ' + ' | '.join(f'{q[k]:.1f} dB' for k in ('erle_2', 'erle_4', 'erle_8')) + f' | {m[e, "start", "echo-raw", "16000"]["erle_8"]:.1f} dB | ' + ' | '.join(f'{x["estoi"]:.2f}, {x["kept"]:.1f} dB' for x in t3) + ' |')
+        if (e, 'drift', 'ppm0', '16000') in m:
+            q = [m[e, 'drift', c, '16000'] for c in ('ppm0', 'ppm+200', 'ppm-200')]
+            dr.append(f'| {label(e)} | ' + ' | '.join(f'{x["erle"]:.1f} dB' for x in q) + ' | ' + ' | '.join(f'{x["estoi"]:.2f}' for x in q) + ' |')
+    t['start'], t['drift'] = st, dr
     if CPU.exists():
         d = collections.defaultdict(list)
         for r in csv.DictReader(CPU.open()): d[r['task'], r['engine'], r['chip'], r['rate']].append(float(r['cpu_pct']))

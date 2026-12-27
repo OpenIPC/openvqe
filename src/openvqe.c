@@ -234,7 +234,7 @@ static void cancel(OpenVqe *v, const float *d, const float *x, float *e, float *
         v->psi[k] += (q > v->psi[k] ? T("PUP", .5f) : T("PDN", .1f)) * (q - v->psi[k]);
         den[k] = 1.f / (.5f * den[k] + v->psi[k] + EPS);
     }
-    const float A2 = 1.f - T("FORGET", 2e-4f);
+    const float A2 = 1.f - T("FORGET", 8e-3f);
     for (int m = 0; m < M; m++) {
         const cpx *restrict X = v->X + ((v->xat + m) % M) * KMAX;
         cpx *restrict W = v->W + m * KMAX;

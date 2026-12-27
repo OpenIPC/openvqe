@@ -336,5 +336,38 @@
   "ns": [
    "ns=1"
   ]
+ },
+ "aec FORGET=2e-4": {
+  "cmd": [
+   "env",
+   "FORGET=2e-4",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec FORGET=4e-3": {
+  "cmd": [
+   "env",
+   "FORGET=4e-3",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
+ },
+ "aec FORGET=1.5e-2": {
+  "cmd": [
+   "env",
+   "FORGET=1.5e-2",
+   "{build}/openvqe_tune"
+  ],
+  "aec": [
+   "aec=1",
+   "ns=0"
+  ]
  }
 }

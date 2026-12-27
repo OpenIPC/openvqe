@@ -32,6 +32,23 @@ talk (4.89) above the untouched recording (3.88). So `mix-ser0` and `mix-ser10`
 lay clean speech over a real recorded echo, 0 and 10 dB above it. The talker
 is known there, and `estoi` and `sisdr` fall when an engine deletes them.
 
+`start` begins where the speaker does, with an engine that has heard nothing.
+`echo` is echo alone, and `erle_2`, `erle_4` and `erle_8` are what was removed
+in seconds 0 to 2, 2 to 4 and 4 to 8. In `talk-ser0` and `talk-ser10` somebody
+talks over the echo from the first word, and the first 4 s are scored. `turns` is
+8 s of echo, 4 s of the talker alone, then 4 s of both, which are scored.
+
+`drift` resamples the reference by ±200 ppm, as when the speaker and the
+microphone have a crystal each. At most 15 s of the recording plays twice, so the
+drift adds up to 6 ms; `erle` is over the middle
+third, and the last third has a talker 10 dB above the echo.
+
+`kept` is the talker's level in the output against the input. An engine that
+mutes the talker shows there first.
+
+In both the delay is taken out as in `aligned`, so an engine that cannot find
+it is not marked down twice; `echo-raw` is `echo` with the delay left in.
+
 ## High-pass and gain control
 
 `hpf` adds hum and handling noise, 15 to 60 Hz and as loud as the speech, and
