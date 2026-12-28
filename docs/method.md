@@ -17,6 +17,21 @@ the camera. Each at 8 and 16 kHz, with gain control off.
 
 DNSMOS judges level too, so its input is brought to one speech level first.
 
+## Clicks that come back
+
+A camera's sensor, a radio or a power supply that wakes and sleeps to a clock
+puts clicks into the microphone's wiring, tens of them a second. `click` adds
+such a train to speech at −26 dBFS in a room 25 dB below it. The clicks are
+made up, by a generator seeded with the clip's number: two in a period of 33 to
+125 ms, unevenly spaced, 8 % apart in size. In half the clips the level jumps
+and drifts back, as through a coupling capacitor of 5 to 40 Hz; in the other
+half a tick of 1 to 5 kHz rings out within a millisecond or two. The jump is 6 dB over the
+talker's RMS in `soft` and 18 dB in `loud`.
+
+`click_db` is how much quieter the clicks in the pauses got, above 300 Hz and
+against the talker, from 2 s into the clip: the median over a clip's clicks.
+The other scores are those of noise reduction, over the whole clip.
+
 ## Echo cancellation
 
 Real recordings from the AEC Challenge, 16 kHz, noise reduction off:

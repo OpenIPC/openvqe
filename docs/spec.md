@@ -14,7 +14,7 @@ of engines.
 |---|---|
 | Interface | C99, `include/openvqe.h`; the caller gives the memory, nothing is allocated |
 | Input | one microphone, one speaker reference, 16-bit mono, 8 or 16 kHz |
-| Block | 8 ms; the output is one block later than the input, 2 ms more with gain control |
+| Block | 8 ms; the output is one block later than the input, 2 ms more with noise reduction and 2 ms more with gain control |
 | Targets | `src/openvqe.c` for processors with floating point, Cortex-A7 and up; `src/fixed.c`, the same interface in integers, for ARM926, ARM1176 and MIPS without it |
 | Licence | BSD-3-Clause; written from papers and open code, nothing from a vendor binary |
 
@@ -37,6 +37,7 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | E7 | Echo that follows the speaker only in loudness goes, and a talker who then speaks over it stays | `ctest -R overdriven` | met |
 | N1 | DNSMOS overall and ESTOI not worse than the reference, at every level | `reproduce.sh openvqe` | met: ESTOI is 0.005 to 0.013 higher, DNSMOS higher or level |
 | N2 | Words lost to a recogniser not above the reference's | `bench/wer.py` | not shown: 1.6 points above it at 5 dB, 0.3 below at −5 dB, both within the error of 32 clips |
+| N3 | Clicks that come back get 20 dB quieter, the talker's ESTOI is not worse than untouched, and sound without them passes bit for bit | `reproduce.sh openvqe`, `ctest -R fixed-same` | met: 33 and 40 dB on average |
 | C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.1 against 1.8 % |
 | C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | met: 4.5 against 7.6 % |
 | S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 29 KB with gain control, against 51 KB |
@@ -91,6 +92,14 @@ ESTOI beyond 0.005. 0.015 removed a little more and cost a little more of the ta
 Starting on a guessed delay was chosen on `dev`, with how hard to push in the first second (`EARLY`): ten times harder whatever
 the filter found removed 3 dB more there and took 0.016 of ESTOI off a talker 10 dB above the echo; going by how well the
 filter's estimate fits, 1.5 dB for 0.006.
+
+Taking out clicks (`src/click.h`) was chosen on `dev`, on 12 clips, and scored on `test` once.
+How far a click has to stand over its surroundings (`CLKT`, `CLKQ`) trades clicks missed under speech
+against speech taken for one: 12 in place of 16 cost up to 3 dB of SI-SDR. How long it may ring
+(`CLKA`) was also looked at on recordings of two cameras, which are not in this repository.
+After scoring, a buzz like a saw's teeth was found to be taken for clicks and driven to full scale; it is now
+left alone (`ctest -R fixed-same`). That changed none of the click and noise outputs and 4 of the 240 with echo
+and noise, which were scored again.
 
 Until December 2026 the fixed-point build dropped one bin, at a quarter of the sample rate: -(-32768) does
 not fit in 16 bits. All its scores were taken again after the fix.

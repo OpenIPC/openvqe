@@ -2,6 +2,7 @@
  * num.h against doubles, and the integer engine's output against a checksum:
  * it has to be the same on every target. Input is made with integers only. */
 #include "num.h"
+#include "click.h"
 #include "openvqe.h"
 #include <math.h>
 #include <stdio.h>
@@ -31,6 +32,68 @@ static void numbers(void) {
     num a = K(.1);
     for (int n = 0; n < 40; n++) { a = mul(a, a); if (val(a) > .011 && bad++ < 9) printf("FAIL small numbers wrap\n"); }
     if (a) { bad++; printf("FAIL small numbers stay\n"); }
+}
+
+/* Without clicks that come back every sample passes, 2 ms late. With them they
+ * go, whether they leave the level elsewhere or not, and the rest stays. */
+static void clicks(int rate) {
+    const int n = rate * 6 / 128 * 128, late = rate / 500, every = rate / 25;
+    for (int kind = 0; kind < 3; kind++) { /* none, jumps, ticks */
+        Click c;
+        memset(&c, 0, sizeof c);
+        int32_t out[128], z = 0;
+        int16_t *x = calloc((size_t)n, 2), *was = calloc((size_t)n, 2);
+        double left = 0, all = 0;
+        int differ = 0;
+        seed = 5;
+        for (int i = 0, level = 0; i < n; i++) {
+            /* hiss, and now and then somebody hums */
+            z += (((int32_t)rnd() >> 24) - z) >> 2;
+            was[i] = (int16_t)(((int32_t)rnd() >> 28) + (i / rate % 2 ? z : 0));
+            if (kind == 1 && i % every == 0) level = level ? 0 : 3000;
+            const int t = i % every;
+            x[i] = (int16_t)(was[i] + level + (kind == 2 && t < 6 ? (t & 1 ? -2400 : 2400) >> t / 2 : 0));
+        }
+        for (int i = 0; i < n; i += 128) {
+            click(&c, x + i, out, 128, rate);
+            for (int j = 0; j < 128; j++) {
+                const int k = i + j - late;
+                if (k < 0) continue;
+                differ += out[j] != x[k];
+                /* what jumps from one sample to the next where a click is, in the last 2 s */
+                if (k > n - 2 * rate && k % every < 6 && j) {
+                    const double a = out[j] - out[j - 1] - (was[k] - was[k - 1]), b = x[k] - x[k - 1] - (was[k] - was[k - 1]);
+                    left += a * a; all += b * b;
+                }
+            }
+        }
+        if (!kind) { if (differ) { bad++; printf("FAIL %d Hz: %d samples changed without a click\n", rate, differ); } }
+        else {
+            const double db = 10 * log10(all / (left + 1));
+            printf("%d Hz: %s %.1f dB down\n", rate, kind == 1 ? "jumps" : "ticks", db);
+            if (db < 15) { bad++; printf("FAIL clicks left\n"); }
+        }
+        free(x); free(was);
+    }
+}
+
+/* A buzz whose jumps all go one way is a sound, however loud and at any pitch. */
+static void buzz(int rate) {
+    const int n = rate * 4 / 128 * 128, late = rate / 500;
+    int16_t *x = calloc((size_t)n, 2);
+    for (int size = 1000; size <= 32000; size *= 2) for (int every = 40; every < rate / 10; every = every * 5 / 3) {
+        Click c;
+        memset(&c, 0, sizeof c);
+        int32_t out[128];
+        int differ = 0;
+        for (int i = 0; i < n; i++) x[i] = (int16_t)(size - 2 * size * (i % every) / every);
+        for (int i = 0; i < n; i += 128) {
+            click(&c, x + i, out, 128, rate);
+            for (int j = 0; j < 128; j++) if (i + j >= late) differ += out[j] != x[i + j - late];
+        }
+        if (differ && bad++ < 9) printf("FAIL %d Hz: a buzz of %d every %d changed in %d samples\n", rate, size, every, differ);
+    }
+    free(x);
 }
 
 static uint32_t same(int rate) {
@@ -63,8 +126,10 @@ static uint32_t same(int rate) {
 
 int main(void) {
     numbers();
+    clicks(8000); clicks(16000);
+    buzz(8000); buzz(16000);
     /* a change of the engine changes these; a change of target must not */
-    static const uint32_t want[] = {0xb9272528, 0x450dffe8};
+    static const uint32_t want[] = {0x4f4d70ce, 0xdd2f7e3d};
     for (int i = 0; i < 2; i++) if (same(8000 << i) != want[i]) { bad++; printf("FAIL the output is not the one recorded\n"); }
     return bad != 0;
 }

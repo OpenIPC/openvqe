@@ -17,7 +17,7 @@ typedef struct {
     int aec_tail_ms;      /* length of echo path modelled, after the delay */
     int aec_max_delay_ms; /* how far to look for the echo; 0: do not look */
     int aec_suppress_db;  /* most taken off the echo the filter leaves */
-    int ns;               /* reduce steady noise */
+    int ns;               /* reduce steady noise, and clicks that keep coming back */
     int ns_suppress_db;   /* most taken off the noise */
     int hpf_hz;           /* take off what is below, 20 to 500; 0: do not */
     int agc;              /* bring speech to one level, and keep peaks whole */
@@ -35,7 +35,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c);
 /* Samples per call: 8 ms. */
 int openvqe_frame(const OpenVqe *v);
 /* far may be NULL when nothing plays. out may be near. The output is one
- * frame later than the input, and 2 ms more with agc. */
+ * frame later than the input, 2 ms more with ns and 2 ms more with agc. */
 void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_t *out);
 /* The echo delay in use, in ms, or -1 before one is found. */
 int openvqe_delay_ms(const OpenVqe *v);
