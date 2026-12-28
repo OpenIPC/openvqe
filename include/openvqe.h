@@ -36,7 +36,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c);
 int openvqe_frame(const OpenVqe *v);
 /* far may be NULL when nothing plays. out may be near. The output is one
  * frame later than the input, and 2 ms more for each of ns, agc and a rate
- * over 16000. */
+ * over 16000. Takes up to 24 KB of stack. */
 void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_t *out);
 /* The echo delay in use, in ms, or -1 before one is found. */
 int openvqe_delay_ms(const OpenVqe *v);

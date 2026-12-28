@@ -40,7 +40,7 @@ the Hi3516CV610's is in [results.md](results.md#hisilicon-by-generation).
 | N3 | Clicks that come back get 20 dB quieter, the talker's ESTOI is not worse than untouched, and sound without them passes bit for bit | `reproduce.sh openvqe`, `ctest -R fixed-same` | met: 33 and 40 dB on average |
 | C1 | CPU for noise not above the reference's on a Hi3516EV300 | `bench/cpu.py` | met: 1.1 against 1.8 % |
 | C2 | CPU for echo not above the reference's on a Hi3516EV300 | the same | met: 4.5 against 7.6 % |
-| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 34 KB with everything, against 51 KB |
+| S1 | Smaller in a compressed image than the reference's noise and echo libraries | `bench/size.py` | met: 35 KB with everything, against 51 KB |
 | R1 | Silence, full scale and a missing reference do no harm | `ctest -R engine` | met |
 | R2 | Builds and passes on x86-64, Cortex-A7, ARM926 and MIPS | CI | met |
 | P1 | A clean clone gives the published scores | `reproduce.sh`, in CI | met |
@@ -115,7 +115,8 @@ were left brought up a quiet room by all the gain there is: 20 dB in
 `ctest -R room`. On the gain clips of `dev` 97 % of the speech is in runs of 40 ms
 or more, and in two cameras' recordings no click lasted over 16, so it now takes
 40 ms to be speech. `test` was scored once after that: levels moved by 0.2 dB at
-the most.
+the most. Any sound that lasts is speech to it, a machine's too: a 3D printer went
+up by all the gain there is in some three minutes.
 
 The fixed-point engine was held against the floating-point one on `dev` until no
 score differed beyond the error, then scored on `test` once.
