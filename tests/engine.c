@@ -71,23 +71,24 @@ static int16_t heard(const int16_t *x, int i, int lag) {
 
 /* With noise reduction the microphone is taken 2 ms later: an echo at the end
  * of the search still has to be found at once, and clicks that the speaker
- * plays have to go like any other echo. (So few of them give the search little to
- * go by: how soon it finds a late echo depends on where in a block they fall.) */
+ * plays have to go like any other echo. So few of them give the search little to
+ * go by, so they get 8 s; some noise makes it take longer yet, at any rate. */
 static void ticking(int rate) {
     for (int ticks = 0; ticks < 2; ticks++) for (int lag = 120; lag <= (ticks ? 120 : 598); lag += 478) {
         OpenVqe *v = make(rate, 1, 1);
-        const int h = openvqe_frame(v), n = rate * 6 / h * h;
-        int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), o[128];
+        const int h = openvqe_frame(v), n = rate * (ticks ? 12 : 6) / h * h, from = rate * (ticks ? 8 : 2);
+        int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), o[384];
         double a = 0, b = 0;
+        seed = 7;
         speaker(x, n, rate);
         if (ticks) for (int i = 0; i < n; i++) {
-            const int t = i % (rate / 11);
-            x[i] = (int16_t)(t < 20 ? 12000.f * powf(.75f, (float)t) * sinf(1.3f * ((float)t + .5f)) : 0);
+            const float t = (float)(i % (rate / 11)) * (rate > 16000 ? 16000.f / (float)rate : 1.f);
+            x[i] = (int16_t)(t < 20 ? 12000.f * powf(.75f, t) * sinf(1.3f * (t + .5f)) : 0);
         }
         for (int i = 0; i < n; i++) d[i] = heard(x, i, lag * rate / 1000);
         for (int i = 0; i < n; i += h) {
             openvqe_process(v, d + i, x + i, o);
-            if (i >= 2 * rate) for (int j = 0; j < h; j++) { a += (double)d[i + j] * d[i + j]; b += (double)o[j] * o[j]; }
+            if (i >= from) for (int j = 0; j < h; j++) { a += (double)d[i + j] * d[i + j]; b += (double)o[j] * o[j]; }
         }
         const double erle = 10 * log10(a / (b + 1));
         printf("%d Hz, %s at %d ms with ns: %.1f dB removed\n", rate, ticks ? "ticks" : "speech", lag, erle);
@@ -126,7 +127,7 @@ static void silence_votes(int rate) {
     for (int stop = 56; stop < 70; stop += 2) { /* when it is about to change */ /* blocks heard after the move */
         OpenVqe *v = make(rate, 1, 0);
         const int h = openvqe_frame(v), first = 250 * h, n = first + (stop + 75) * h;
-        int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), o[128];
+        int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), o[384];
         speaker(x, first + stop * h, rate);
         for (int i = 0; i < n; i++) d[i] = heard(x, i, (i < first ? 120 : 330) * rate / 1000);
         int before = 0;
@@ -180,13 +181,13 @@ static void unheard(int rate) {
     openvqe_defaults(&c, rate);
     c.ns = c.hpf_hz = 0;
     OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
-    const int h = openvqe_frame(v), n = rate * 6 / h * h;
+    const int h = openvqe_frame(v), late = h + (rate > 16000 ? rate / 500 : 0), n = rate * 6 / h * h;
     int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), *o = calloc((size_t)n, 2);
     seed = 7; speaker(x, n, rate);
     seed = 99; speaker(d, n, rate);
     for (int i = 0; i + h <= n; i += h) openvqe_process(v, d + i, x + i, o + i);
     double a = 0, b = 0;
-    for (int i = n / 2; i < n; i++) { const double e = o[i] - d[i - h]; a += (double)d[i - h] * d[i - h]; b += e * e; }
+    for (int i = n / 2; i < n; i++) { const double e = o[i] - d[i - late]; a += (double)d[i - late] * d[i - late]; b += e * e; }
     printf("%d Hz, speaker not heard: delay %d, error at %.1f dB\n", rate, openvqe_delay_ms(v), 10 * log10((b + 1) / a));
     CHECK(b < 1e-3 * a, "a talker cancelled without echo");
     free(x); free(d); free(o); free(v);
@@ -220,7 +221,7 @@ static void early(int rate) {
 static void extremes(int rate) {
     OpenVqe *v = make(rate, 1, 1);
     const int h = openvqe_frame(v);
-    int16_t a[128], b[128], o[128];
+    int16_t a[384], b[384], o[384];
     /* silence, then a full-scale square on both sides, then silence */
     int loud = 0;
     for (int f = 0; f < 1500; f++) {
@@ -247,7 +248,7 @@ static double tone(int rate, int hpf, float hz) {
     c.ns = 0; c.hpf_hz = hpf;
     OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
     const int h = openvqe_frame(v), n = rate * 2 / h * h;
-    int16_t a[128], o[128];
+    int16_t a[384], o[384];
     double p = 0, q = 0;
     for (int i = 0; i < n; i += h) {
         for (int j = 0; j < h; j++) a[j] = (int16_t)(1000 + 8000 * sin(6.283185307 * hz * (i + j) / rate)); /* and an offset */
@@ -271,7 +272,7 @@ static void highpass(int rate) {
 static double talk(OpenVqe *v, int rate, double db, int secs, int *peak, double *room) {
     const int h = openvqe_frame(v), n = rate * secs / h * h;
     const double g = 32768 * pow(10, db / 20);
-    int16_t a[128], o[128];
+    int16_t a[384], o[384];
     double p = 0, q = 0, z = 0;
     int np = 0, nq = 0;
     for (int i = 0; i < n; i += h) {
@@ -317,7 +318,7 @@ static void level(int rate) {
     printf("%d Hz, shout: peak %d\n", rate, peak);
     CHECK(peak > 20000 && peak <= 29205, "shout over the ceiling");
     talk(v, rate, -44, 14, &peak, &room);
-    int16_t a[128], o[128];
+    int16_t a[384], o[384];
     double q = 0;
     const int h = openvqe_frame(v), n = rate * 20 / h;
     for (int i = 0; i < n; i++) {
@@ -331,6 +332,83 @@ static void level(int rate) {
     free(v);
 }
 
+/* A quiet room that ticks and never speaks: 3 blocks at most of something loud,
+ * unevenly spaced so that nothing learns them. It must stay as quiet as it is. */
+static void room(int rate) {
+    OpenVqeConfig c;
+    openvqe_defaults(&c, rate);
+    c.aec = 0; c.agc = 1;
+    OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
+    const int h = openvqe_frame(v), n = rate * 20 / h * h;
+    int16_t a[384], o[384];
+    double p = 0, q = 0;
+    int next = rate, left = 0;
+    for (int i = 0; i < n; i += h) {
+        for (int j = 0; j < h; j++) {
+            if (--next < 0) { left = rate / 125; next = rate / 25 + (int)((rnd() + 1) * (float)rate / 25); }
+            a[j] = (int16_t)(12 * rnd() + (left-- > 0 ? 400 * rnd() : 0));
+        }
+        openvqe_process(v, a, NULL, o);
+        double e = 0;
+        for (int j = 0; j < h; j++) e += (double)o[j] * o[j];
+        if (i > rate && i < 4 * rate) p += e / 3;
+        if (i >= n - 3 * rate) q += e / 3;
+    }
+    const double rise = 10 * log10(q / p);
+    printf("%d Hz, a ticking room after 20 s: %+.1f dB\n", rate, rise);
+    CHECK(rise < 1.5, "ticks taken for speech brought up the room");
+    free(v);
+}
+
+/* What is above 8 kHz: nothing to do gives the input back; noise goes, and an
+ * echo, and the upper part of a click; a voice stays. */
+static double above(const int16_t *x, int n, int rate) { /* power over 9 kHz: two high-pass biquads */
+    const double w = 6.283185307 * 9000 / rate, al = sin(w) / 1.41421356, a0 = 1 + al, b = (1 + cos(w)) / 2 / a0;
+    double p = 0, z[2][4] = {{0}};
+    for (int i = 0; i < n; i++) {
+        double y = x[i];
+        for (int k = 0; k < 2; k++) {
+            const double in = y, t = b * (in - 2 * z[k][0] + z[k][1]) + 2 * cos(w) / a0 * z[k][2] - (1 - al) / a0 * z[k][3];
+            z[k][1] = z[k][0]; z[k][0] = in; z[k][3] = z[k][2]; z[k][2] = y = t;
+        }
+        p += y * y;
+    }
+    return 10 * log10(p / n + 1e-9);
+}
+static void wide(int rate) {
+    if (rate <= 16000) return;
+    const int n = rate * 6 / (rate / 125) * (rate / 125);
+    int16_t *x = calloc((size_t)n, 2), *f = calloc((size_t)n, 2), *o = calloc((size_t)n, 2);
+    for (int what = 0; what < 5; what++) { /* as it is, noise, echo, clicks, bursts over noise */
+        OpenVqeConfig c;
+        openvqe_defaults(&c, rate);
+        c.hpf_hz = 0; c.ns = what != 0 && what != 2; c.aec = what == 2;
+        OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
+        const int h = openvqe_frame(v), late = h + rate / 500 * (1 + c.ns), end = n - 2 * rate;
+        for (int i = 0; i < n; i++) {
+            const int t = i % (rate / 25);
+            f[i] = what == 2 ? (int16_t)(8000 * rnd() * (i / (rate / 5) % 3 != 0)) : 0;
+            x[i] = what == 0 ? (int16_t)(8000 * rnd()) : what == 2 ? (int16_t)(i > rate / 20 ? f[i - rate / 20] / 3 : 0) :
+                   (int16_t)((what == 3 ? 8 : 100) * rnd() + (what == 3 && t < 3 ? (t == 1 ? 6000 : 3000) * (i / (rate / 25) % 2 ? 1 : -1) : 0) +
+                             (what == 4 && i % (rate / 2) < rate / 5 ? 4000 * rnd() : 0));
+        }
+        for (int i = 0; i < n; i += h) openvqe_process(v, x + i, f + i, o + i);
+        if (!what) {
+            int worst = 0;
+            for (int i = late; i < n; i++) if (abs(o[i] - x[i - late]) > worst) worst = abs(o[i] - x[i - late]);
+            printf("%d Hz, nothing to do: off by %d at most\n", rate, worst);
+            CHECK(worst <= 3, "changed with nothing to do, or late by something else");
+        } else {
+            static const char *const name[] = {"", "noise", "echo", "clicks", "bursts"};
+            const double was = above(x + end - late, n - end, rate), is = above(o + end, n - end, rate);
+            printf("%d Hz, %s above 9 kHz: %.1f to %.1f dB\n", rate, name[what], was, is);
+            CHECK(what == 4 ? is > was - 1 : is < was - 12, "the part above 8 kHz");
+        }
+        free(v);
+    }
+    free(x); free(f); free(o);
+}
+
 int main(int argc, char **argv) {
     const char *only = argc > 1 ? argv[1] : "";
     OpenVqeConfig c;
@@ -340,7 +418,9 @@ int main(int argc, char **argv) {
     CHECK(!openvqe_size(&c), "5 Hz high-pass accepted");
     openvqe_defaults(&c, 16000); c.agc = 1; c.agc_target_db = 0;
     CHECK(!openvqe_size(&c), "0 dBFS target accepted");
-    for (int r = 8000; r <= 16000; r *= 2) {
+    static const int rates[] = {8000, 16000, 32000, 48000};
+    for (int i = 0; i < 4; i++) {
+        const int r = rates[i];
         if (!*only || !strcmp(only, "echo")) echo(r);
         if (!*only || !strcmp(only, "ticking")) ticking(r);
         if (!*only || !strcmp(only, "short")) short_search(r);
@@ -351,6 +431,8 @@ int main(int argc, char **argv) {
         if (!*only || !strcmp(only, "extremes")) extremes(r);
         if (!*only || !strcmp(only, "highpass")) highpass(r);
         if (!*only || !strcmp(only, "level")) level(r);
+        if (!*only || !strcmp(only, "room")) room(r);
+        if (!*only || !strcmp(only, "wide")) wide(r);
     }
     return fails != 0;
 }

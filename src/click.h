@@ -26,7 +26,8 @@
 #define T(name, def) (def)
 #endif
 #define CL_PAST 12             /* samples kept behind the one put out */
-#define CL_LOOK 32             /* and ahead of it, at 16 kHz */
+#define CL_LOOK 96             /* and ahead of it, at 48 kHz */
+#define CL_MOST 384            /* a block, at the most */
 #define CL_NEED 8
 
 typedef struct {
@@ -99,10 +100,10 @@ static void click_far(Click *c, const int16_t *in, int16_t *out, int n, int rate
     for (int i = 0; i < late; i++) c->far[i] = in ? in[n - late + i] : 0;
 }
 
-/* n samples in, n out, 2 ms later. n is at most 128. */
+/* n samples in, n out, 2 ms later. n is at most CL_MOST. */
 static void click(Click *c, const int16_t *in, int32_t *out, int n, int rate) {
     const int ms = rate / 1000, kept = CL_PAST + 2 * ms, start = rate / 10;
-    int32_t x[CL_PAST + CL_LOOK + 128], d[CL_PAST + CL_LOOK + 128];
+    int32_t x[CL_PAST + CL_LOOK + CL_MOST], d[CL_PAST + CL_LOOK + CL_MOST];
     memcpy(x, c->x, (size_t)kept * sizeof *x); memcpy(d, c->d, (size_t)kept * sizeof *d);
     for (int i = 0; i < n; i++) { x[kept + i] = in[i]; d[kept + i] = in[i] - x[kept + i - 1]; }
     for (int i = CL_PAST; i < CL_PAST + n; i++) {

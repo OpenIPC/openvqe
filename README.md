@@ -38,7 +38,7 @@ Scores are kept in `work/`, so a second run only does what changed.
 
 | Path | |
 |---|---|
-| `include/openvqe.h`, `src/` | the engine: echo cancellation, noise reduction, high-pass and gain control, 8 and 16 kHz; `openvqe.c` in floating point, `fixed.c` the same in integers for processors without it |
+| `include/openvqe.h`, `src/` | the engine: echo cancellation, noise reduction, high-pass and gain control, 8 to 48 kHz; `openvqe.c` in floating point, `fixed.c` the same in integers for processors without it |
 | `engines/` | SpeexDSP, WebRTC (NS, AEC, AECM, AGC), RNNoise, GTCRN and a passthrough, one program each |
 | `bench/` | dataset list, test cases, scores, report |
 | `results/` | every published figure as data; the tables are generated from it |
