@@ -46,8 +46,8 @@ DNSMOS overall / ESTOI on 32 held-out clips. Higher is better.
 | Engine | −5 dB | 5 dB | 15 dB | quiet talker |
 |---|---|---|---|---|
 | untouched | 1.50 / 0.47 | 2.20 / 0.72 | 2.81 / 0.89 | 2.20 / 0.72 |
-| **OpenVQE** | 1.70 / 0.48 | 2.54 / 0.73 | 2.92 / 0.90 | 2.54 / 0.73 |
-| **OpenVQE**, fixed point | 1.70 / 0.48 | 2.54 / 0.73 | 2.93 / 0.90 | 2.54 / 0.73 |
+| **OpenVQE** | 1.71 / 0.48 | 2.55 / 0.73 | 2.94 / 0.90 | 2.55 / 0.73 |
+| **OpenVQE**, fixed point | 1.72 / 0.48 | 2.55 / 0.73 | 2.94 / 0.90 | 2.55 / 0.73 |
 | SpeexDSP, fixed point | 1.58 / 0.48 | 2.46 / 0.73 | 2.89 / 0.89 | 2.46 / 0.71 |
 | SpeexDSP, float | 1.58 / 0.49 | 2.47 / 0.73 | 2.89 / 0.89 | 2.46 / 0.71 |
 | WebRTC NS, fixed point | 1.68 / 0.46 | 2.47 / 0.70 | 2.83 / 0.86 | 2.46 / 0.70 |
@@ -87,6 +87,26 @@ of the difference from untouched sound:
 | Goke, one stage ¹ | 4.5 % (-0.2 to +2.8) | 26.8 % (+2.9 to +9.0) |
 <!-- /words -->
 
+## Clicks that come back, 16 kHz
+
+Two clicks in every period of some electronics, laid over speech in a quiet
+room ([how they are made](method.md#clicks-that-come-back)). How much quieter
+those in the pauses got, then ESTOI and DNSMOS overall of the whole clip.
+
+<!-- clicks -->
+| Engine | soft: quieter by | ESTOI | DNSMOS | loud: quieter by | ESTOI | DNSMOS |
+|---|---|---|---|---|---|---|
+| untouched | 0.0 dB | 0.83 | 2.59 | 0.0 dB | 0.63 | 1.83 |
+| **OpenVQE** | 33.2 dB | 0.88 | 2.92 | 40.2 dB | 0.83 | 2.61 |
+| **OpenVQE**, fixed point | 33.3 dB | 0.88 | 2.92 | 40.4 dB | 0.83 | 2.61 |
+| SpeexDSP, fixed point | 13.6 dB | 0.86 | 2.78 | 13.1 dB | 0.66 | 2.21 |
+| SpeexDSP, float | 13.8 dB | 0.86 | 2.78 | 13.1 dB | 0.66 | 2.21 |
+| WebRTC NS, fixed point | 16.7 dB | 0.83 | 2.68 | 12.5 dB | 0.65 | 2.04 |
+| WebRTC NS, float | 16.9 dB | 0.83 | 2.67 | 13.0 dB | 0.64 | 2.13 |
+| RNNoise 0.1.1 | 9.0 dB | 0.85 | 2.65 | 7.7 dB | 0.64 | 2.00 |
+| GTCRN, 16-bit C | 36.8 dB | 0.89 | 3.05 | 38.0 dB | 0.72 | 2.36 |
+<!-- /clicks -->
+
 ## Echo cancellation, 16 kHz
 
 16 far-end clips and 16 clips of a known talker over a real echo, held out.
@@ -104,7 +124,7 @@ talker survives, with the echo as loud as they are, and 10 dB below.
 | SpeexDSP, float | 4.3 dB | 6.0 dB | 3.00 | 3.32 | 0.67 | 0.86 |
 | WebRTC AEC | 6.7 dB | 14.0 dB | 3.36 | 4.41 | 0.59 | 0.79 |
 | WebRTC AECM | 15.0 dB | 15.1 dB | 4.26 | 4.28 | 0.38 | 0.59 |
-| **OpenVQE** ² | 23.2 dB | 23.2 dB | 4.10 | 4.07 | 0.67 | 0.87 |
+| **OpenVQE** ² | 23.4 dB | 23.1 dB | 4.08 | 4.13 | 0.67 | 0.87 |
 | SpeexDSP, float ² | 9.0 dB | 12.4 dB | 2.74 | 3.14 | 0.70 | 0.86 |
 | WebRTC AEC and NS, float ² | 8.5 dB | 16.7 dB | 2.97 | 3.91 | 0.57 | 0.78 |
 | HiSilicon Hi3516EV200 | 2.9 dB | 7.6 dB | 2.97 | 3.76 | 0.61 | 0.81 |
@@ -166,7 +186,7 @@ and 4 s of the talker alone.
 | SpeexDSP, float | 3.1 dB | 5.1 dB | 6.6 dB | 4.7 dB | 0.65, -0.5 dB | 0.83, -0.5 dB | 0.70, -0.5 dB |
 | WebRTC AEC | 8.3 dB | 14.0 dB | 13.9 dB | 7.7 dB | 0.62, -2.5 dB | 0.82, -1.4 dB | 0.61, -4.1 dB |
 | WebRTC AECM | 13.5 dB | 16.9 dB | 14.6 dB | 13.9 dB | 0.30, -9.2 dB | 0.41, -7.3 dB | 0.38, -8.4 dB |
-| **OpenVQE** ² | 15.2 dB | 21.2 dB | 21.9 dB | 23.2 dB | 0.61, -2.8 dB | 0.79, -1.3 dB | 0.69, -1.6 dB |
+| **OpenVQE** ² | 15.7 dB | 21.4 dB | 22.0 dB | 23.4 dB | 0.61, -2.7 dB | 0.80, -1.3 dB | 0.69, -1.6 dB |
 | SpeexDSP, float ² | 4.6 dB | 10.6 dB | 13.9 dB | 10.4 dB | 0.66, -1.3 dB | 0.82, -1.1 dB | 0.73, -1.4 dB |
 | WebRTC AEC and NS, float ² | 13.2 dB | 19.5 dB | 17.3 dB | 10.0 dB | 0.59, -5.0 dB | 0.77, -3.1 dB | 0.60, -4.2 dB |
 | HiSilicon Hi3516EV200 | 6.2 dB | 6.0 dB | 6.2 dB | 2.7 dB | 0.59, -1.1 dB | 0.78, -0.7 dB | 0.65, -1.1 dB |
@@ -194,7 +214,7 @@ crystals can be:
 | SpeexDSP, float | 4.9 dB | 1.7 dB | 1.7 dB | 0.88 | 0.82 | 0.82 |
 | WebRTC AEC | 12.3 dB | 10.6 dB | 11.8 dB | 0.80 | 0.78 | 0.78 |
 | WebRTC AECM | 12.9 dB | 13.0 dB | 12.7 dB | 0.59 | 0.61 | 0.61 |
-| **OpenVQE** ² | 16.4 dB | 14.6 dB | 15.3 dB | 0.88 | 0.83 | 0.84 |
+| **OpenVQE** ² | 16.6 dB | 14.7 dB | 15.5 dB | 0.87 | 0.83 | 0.84 |
 | SpeexDSP, float ² | 11.6 dB | 8.0 dB | 7.2 dB | 0.89 | 0.83 | 0.83 |
 | WebRTC AEC and NS, float ² | 15.4 dB | 13.0 dB | 14.9 dB | 0.79 | 0.77 | 0.77 |
 | HiSilicon Hi3516EV200 | 9.7 dB | 7.1 dB | 7.5 dB | 0.83 | 0.82 | 0.82 |

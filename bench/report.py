@@ -12,12 +12,12 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCORES, CPU, PAGE = ROOT / 'results/scores.csv', ROOT / 'results/cpu.csv', ROOT / 'docs/results.md'
 KEY = ('engine', 'task', 'cond', 'rate', 'clip')
-VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle', 'rumble_db', 'speech_db', 'level', 'clipped', 'room_db', 'erle_2', 'erle_4', 'erle_8', 'kept')
+VAL = ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms', 'echo_mos', 'deg_mos', 'erle', 'rumble_db', 'speech_db', 'level', 'clipped', 'room_db', 'erle_2', 'erle_4', 'erle_8', 'kept', 'click_db')
 SIZES = {'openvqe': '**OpenVQE**, all of it', 'openvqe-fixed': '**OpenVQE**, fixed point, all of it', 'speexdsp-fixed': 'SpeexDSP, fixed point, noise and echo', 'speexdsp-float': 'SpeexDSP, float, noise and echo',
          'webrtc': 'WebRTC NS, NSX, AEC and AECM', 'rnnoise01': 'RNNoise 0.1.1', 'gtcrn': 'GTCRN, 16-bit C', 'hisi-noise': 'HiSilicon Hi3516EV200, noise', 'hisi-echo': 'HiSilicon Hi3516EV200, echo', 'hisi-cv610-talkv2': 'HiSilicon Hi3516CV610 TalkVQE V2, whole library',
          'axera': 'Axera, whole library', 'goke-talkv2': 'Goke, whole library', 'rockchip-3a': 'Rockchip 3A, whole library'}
 # mean over a condition; one clip may move by more
-TOL = {'ovrl': .03, 'sig': .03, 'bak': .03, 'pesq': .03, 'estoi': .005, 'sisdr': .2, 'delay_ms': 1, 'echo_mos': .1, 'deg_mos': .1, 'erle': .3, 'rumble_db': .1, 'speech_db': .05, 'level': .2, 'clipped': .01, 'room_db': .3, 'erle_2': .3, 'erle_4': .3, 'erle_8': .3, 'kept': .1}
+TOL = {'ovrl': .03, 'sig': .03, 'bak': .03, 'pesq': .03, 'estoi': .005, 'sisdr': .2, 'delay_ms': 1, 'echo_mos': .1, 'deg_mos': .1, 'erle': .3, 'rumble_db': .1, 'speech_db': .05, 'level': .2, 'clipped': .01, 'room_db': .3, 'erle_2': .3, 'erle_4': .3, 'erle_8': .3, 'kept': .1, 'click_db': 1.5}
 
 def load():
     if not SCORES.exists(): return {}
@@ -61,6 +61,11 @@ def tables():
     for e in names:
         q = [m.get((e, 'ns', c, '16000')) for c in ('snr-5', 'snr5', 'snr15', 'quiet')]
         if all(q): ns.append(f'| {label(e)} | ' + ' | '.join(f'{x["ovrl"]:.2f} / {x["estoi"]:.2f}' for x in q) + ' |')
+    ck = ['| Engine | soft: quieter by | ESTOI | DNSMOS | loud: quieter by | ESTOI | DNSMOS |', '|---' * 7 + '|']
+    for e in names:
+        q = [m.get((e, 'click', c, '16000')) for c in ('soft', 'loud')]
+        if all(q): ck.append(f'| {label(e)} | ' + ' | '.join((f'{x["click_db"]:.1f} dB'.replace('-0.0', '0.0') if 'click_db' in x else '–') + f' | {x["estoi"]:.2f} | {x["ovrl"]:.2f}' for x in q) + ' |')
+    t['clicks'] = ck
     ec = ['| Engine | removed, raw | removed, aligned | echo rating, raw | aligned | talker ESTOI, 0 dB | 10 dB |', '|---' * 7 + '|']
     for e in names:
         g = lambda c, k: m[(e, 'aec', c, '16000')][k]

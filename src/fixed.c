@@ -12,6 +12,7 @@
 #endif
 #include "openvqe.h"
 #include "num.h"
+#include "click.h"
 #include <string.h>
 
 #define NMAX 256
@@ -65,6 +66,7 @@ struct OpenVqe {
     int talk, heard;
     num level, gain, target, most;
     int32_t ahead[LMAX + HMAX], cut;
+    Click click;
 };
 
 /* --- numbers --- */
@@ -621,10 +623,14 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
     const int h = v->h, L = v->delays + 2;
     int32_t d[HMAX], e[HMAX], y[HMAX] = {0}, x[HMAX], t[NMAX];
     cpi E[KMAX], D[KMAX], Y[KMAX];
-    for (int i = 0; i < h; i++) d[i] = near[i] * 64;
+    for (int i = 0; i < h; i++) d[i] = near[i];
+    if (v->c.ns) click(&v->click, near, d, h, v->c.rate);
+    for (int i = 0; i < h; i++) d[i] *= 64;
     if (v->c.hpf_hz) highpass(v, d);
     int echo = 0;
+    int16_t wait[HMAX];
     if (v->c.aec) {
+        if (v->c.ns) { click_far(&v->click, far, wait, h, v->c.rate); far = wait; }
         for (int i = 0; i < h; i++) x[i] = far ? far[i] * 64 : 0;
         v->farat = (v->farat + 1) % L;
         memcpy(v->far + v->farat * HMAX, x, (size_t)h * 4);

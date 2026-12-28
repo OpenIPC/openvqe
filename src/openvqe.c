@@ -9,7 +9,8 @@
  *           2012) and the echo the filter leaves, or cannot find. Its prior SNR is decision-
  *           directed (Ephraim & Malah 1984); noise gets their log-spectral
  *           gain (1985), echo a Wiener gain
- * with a Butterworth high-pass before them, and after them a slow gain that
+ * with, before them, click.h taking out clicks that come back and a Butterworth
+ * high-pass, and after them a slow gain that
  * learns the talker's level from speech alone and a limiter that sees peaks
  * 2 ms ahead */
 #include "openvqe.h"
@@ -32,6 +33,7 @@
 #else
 #define T(name, def) (def)
 #endif
+#include "click.h"
 
 struct OpenVqe {
     OpenVqeConfig c;
@@ -70,6 +72,7 @@ struct OpenVqe {
     int talk, heard;            /* this block is speech; how many were */
     float level, gain, target, most;
     float ahead[LMAX + HMAX], cut;
+    Click click;
 };
 
 void openvqe_defaults(OpenVqeConfig *c, int rate) {
@@ -499,10 +502,15 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
     const int h = v->h, L = v->delays + 2;
     float d[HMAX], e[HMAX], y[HMAX] = {0}, x[HMAX], t[OVQ_NMAX];
     cpx E[KMAX], D[KMAX], Y[KMAX];
-    for (int i = 0; i < h; i++) d[i] = (float)near[i] * (1.f / 32768);
+    int32_t in[HMAX];
+    for (int i = 0; i < h; i++) in[i] = near[i];
+    if (v->c.ns && T("CLICK", 1)) click(&v->click, near, in, h, v->c.rate);
+    for (int i = 0; i < h; i++) d[i] = (float)in[i] * (1.f / 32768);
     if (v->c.hpf_hz) highpass(v, d);
     int echo = 0;
+    int16_t wait[HMAX];
     if (v->c.aec) {
+        if (v->c.ns) { click_far(&v->click, far, wait, h, v->c.rate); far = wait; }
         for (int i = 0; i < h; i++) x[i] = far ? (float)far[i] * (1.f / 32768) : 0;
         v->farat = (v->farat + 1) % L;
         memcpy(v->far + v->farat * HMAX, x, (size_t)h * sizeof(float));

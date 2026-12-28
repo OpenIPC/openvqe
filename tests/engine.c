@@ -69,6 +69,33 @@ static int16_t heard(const int16_t *x, int i, int lag) {
     return (int16_t)s;
 }
 
+/* With noise reduction the microphone is taken 2 ms later: an echo at the end
+ * of the search still has to be found at once, and clicks that the speaker
+ * plays have to go like any other echo. (So few of them give the search little to
+ * go by: how soon it finds a late echo depends on where in a block they fall.) */
+static void ticking(int rate) {
+    for (int ticks = 0; ticks < 2; ticks++) for (int lag = 120; lag <= (ticks ? 120 : 598); lag += 478) {
+        OpenVqe *v = make(rate, 1, 1);
+        const int h = openvqe_frame(v), n = rate * 6 / h * h;
+        int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), o[128];
+        double a = 0, b = 0;
+        speaker(x, n, rate);
+        if (ticks) for (int i = 0; i < n; i++) {
+            const int t = i % (rate / 11);
+            x[i] = (int16_t)(t < 20 ? 12000.f * powf(.75f, (float)t) * sinf(1.3f * ((float)t + .5f)) : 0);
+        }
+        for (int i = 0; i < n; i++) d[i] = heard(x, i, lag * rate / 1000);
+        for (int i = 0; i < n; i += h) {
+            openvqe_process(v, d + i, x + i, o);
+            if (i >= 2 * rate) for (int j = 0; j < h; j++) { a += (double)d[i + j] * d[i + j]; b += (double)o[j] * o[j]; }
+        }
+        const double erle = 10 * log10(a / (b + 1));
+        printf("%d Hz, %s at %d ms with ns: %.1f dB removed\n", rate, ticks ? "ticks" : "speech", lag, erle);
+        CHECK(erle > 25, "echo left with noise reduction on");
+        free(x); free(d); free(v);
+    }
+}
+
 /* every search length it accepts has to find the echo, the shortest too */
 static void short_search(int rate) {
     static const int all[] = {8, 16, 24, 32, 120};
@@ -315,6 +342,7 @@ int main(int argc, char **argv) {
     CHECK(!openvqe_size(&c), "0 dBFS target accepted");
     for (int r = 8000; r <= 16000; r *= 2) {
         if (!*only || !strcmp(only, "echo")) echo(r);
+        if (!*only || !strcmp(only, "ticking")) ticking(r);
         if (!*only || !strcmp(only, "short")) short_search(r);
         if (!*only || !strcmp(only, "silence")) silence_votes(r);
         if (!*only || !strcmp(only, "early")) early(r);

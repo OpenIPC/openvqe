@@ -12,7 +12,7 @@ be in this repository. docs/method.md explains every number."""
 import argparse, concurrent.futures as cf, functools, hashlib, json, os, pathlib, subprocess, sys, warnings
 import numpy as np
 from scipy.io import wavfile
-from scipy.signal import resample_poly, correlate
+from scipy.signal import butter, correlate, lfilter, resample_poly, sosfilt
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 warnings.filterwarnings('ignore')
@@ -21,6 +21,7 @@ FS = 16000
 # agc: (level dBFS in the first half, in the second); the second is scored
 AGC_CONDS = {'in-46': (-46, -46), 'in-36': (-36, -36), 'in-26': (-26, -26), 'in-16': (-16, -16), 'shout': (-40, -12)}
 NS_CONDS = {'snr-5': (-5, -26), 'snr5': (5, -26), 'snr15': (15, -26), 'quiet': (5, -46)}
+CLICK_CONDS = {'soft': 6, 'loud': 18}  # a click's jump, dB over the talker's RMS
 
 def load(p):
     r, x = wavfile.read(p)
@@ -49,6 +50,22 @@ def bulk_delay(far, mic):
     c = np.fft.rfft(mic, n) * np.conj(np.fft.rfft(far, n))
     r = np.fft.irfft(c / (np.abs(c) + 1e-9), n)
     return int(np.argmax(np.abs(r[:FS])))
+
+def clicks(k, n):
+    """Two clicks in every period, as electronics that wakes and sleeps to a
+    clock puts into a microphone's wiring: for even k a level that jumps and
+    drifts back, for odd k a tick that rings. Jumps are 1 high."""
+    g = np.random.default_rng(1000 + k); at, t, w = [], g.uniform(.1, .2) * FS, FS / g.uniform(8, 30)
+    part = g.uniform(.25, .75); x = np.zeros(n)
+    while t + w < n - FS // 50: at += [int(t), int(t + part * w)]; t += w
+    size = 1 + .08 * g.normal(size=len(at))
+    if k % 2:
+        q = np.arange(48); f, tau = g.uniform(1000, 5000), g.uniform(1.6, 6.4)
+        for a, z in zip(at, size): x[a:a + 48] += z * np.exp(-q / tau) * np.sin(2 * np.pi * f / FS * (q + .5))
+    else:
+        for i, (a, z) in enumerate(zip(at, size)): x[a:a + 5] += (-1) ** i * z * np.array([.2, .6, .3, -.15, .05])
+        x = lfilter([1], [1, -np.exp(-2 * np.pi * g.uniform(5, 40) / FS)], x)
+    return x, at
 
 def prepare(split, limit):
     work, cases = ROOT / 'work/cases' / split, []
@@ -83,6 +100,16 @@ def prepare(split, limit):
                 g = np.repeat([10 ** (v / 20) for v in lvl], n)  # a talker 25 dB over a steady room
                 save(near, clean * g + noise * 10 ** ((lvl[0] - 25) / 20), FS); save(ref, clean * .05, FS)
             cases.append(dict(task='agc', cond=cond, rate=FS, clip=k, near=str(near), ref=str(ref)))
+    for f in noisy[:limit]:
+        k = f.stem.split('_')[0]; clean = load(f.with_name(f'{k}_clean.wav')); noise = load(f) - clean
+        s = clean * .05 / active_rms(clean); v = noise * (.05 * 10 ** (-25 / 20) / np.sqrt((noise ** 2).mean()))
+        z, at = clicks(int(k), len(s))
+        for cond, db in CLICK_CONDS.items():
+            x = s + v + z * .05 * 10 ** (db / 20); g = min(1.0, .98 / np.abs(x).max())
+            for rate in (8000, 16000):
+                b = work / f'click/{cond}/{k}_{rate}'; near, ref = b.with_suffix('.near.wav'), b.with_suffix('.ref.wav')
+                if not ref.exists(): save(near, x * g, rate); save(ref, s * g, rate)
+                cases.append(dict(task='click', cond=cond, rate=rate, clip=k, near=str(near), ref=str(ref), at=at))
     scen = {'farend-singletalk': 'st', 'doubletalk': 'dt', 'nearend-singletalk': 'nst'}
     for name, tag in scen.items():
         for f in sorted((ROOT / 'data/aec' / split).glob(f'{name}_*_mic.wav'))[:limit]:
@@ -159,7 +186,7 @@ def prepare(split, limit):
         cases += json.loads(done.read_text())
     return cases
 
-AS = {'start': 'aec', 'drift': 'aec'}  # tasks that take an engine's echo settings
+AS = {'start': 'aec', 'drift': 'aec', 'click': 'ns'}  # tasks that take another's settings
 
 # --- scores ---
 @functools.lru_cache(None)
@@ -197,6 +224,23 @@ def score_ns(c, out):
     except Exception: r['pesq'] = 1.0  # PESQ found no speech left
     r['sig'], r['bak'], r['ovrl'] = dnsmos(x)
     return r
+
+def click_db(ref, near, x, at):
+    """How much quieter the clicks in the pauses got, above 300 Hz, against the
+    talker. None if there is no talker left to measure against, or no click in
+    a pause."""
+    a = (x @ ref) / (ref @ ref)
+    if not a > 1e-3: return None
+    hp = butter(4, 300, 'hp', fs=FS, output='sos'); x, near = sosfilt(hp, x) / a, sosfilt(hp, near)
+    e = lambda y, t: (y[t - FS // 500:t + 3 * FS // 500] ** 2).sum() + 1e-12
+    quiet = active_rms(ref) * .01; warm = 2 * FS  # an engine may take 2 s to learn them
+    q = [10 * np.log10(e(near, t) / e(x, t)) for t in at if t > warm and np.sqrt((ref[t - 320:t + 320] ** 2).mean()) < quiet]
+    return float(np.median(q)) if q else None
+
+def score_click(c, out):
+    r = score_ns(c, out); ref = load(c['ref'])
+    v = click_db(ref, load(c['near']), align(load(out), ref)[0], c['at'])
+    return r if v is None else r | {'click_db': v}
 
 def score_hpf(c, out):
     r, a = wavfile.read(c['near']); _, b = wavfile.read(out); q = np.fft.rfftfreq(len(a), 1 / r)
@@ -301,14 +345,14 @@ def run_case(name, eng, words, c, cid):
     base = {k: c[k] for k in ('task', 'cond', 'rate', 'clip')} | {'engine': name}
     if p.returncode == 3: return base | {'unsupported': True}
     if p.returncode: raise RuntimeError(f'{name} {cmd}: {p.returncode}\n{p.stderr[-400:]}')
-    return base | {'ns': score_ns, 'aec': score_aec, 'hpf': score_hpf, 'agc': score_agc, 'start': score_start, 'drift': score_drift}[c['task']](c, out)
+    return base | {'ns': score_ns, 'click': score_click, 'aec': score_aec, 'hpf': score_hpf, 'agc': score_agc, 'start': score_start, 'drift': score_drift}[c['task']](c, out)
 
 def ci(v, n=2000):
     v = np.asarray(v); g = np.random.default_rng(0)
     m = v[g.integers(0, len(v), (n, len(v)))].mean(1)
     return float(v.mean()), float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5))
 
-METRICS = {'start': ('erle_2', 'erle_4', 'erle_8', 'estoi', 'sisdr', 'kept'), 'drift': ('erle', 'estoi', 'sisdr', 'kept'),
+METRICS = {'click': ('click_db', 'ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr'), 'start': ('erle_2', 'erle_4', 'erle_8', 'estoi', 'sisdr', 'kept'), 'drift': ('erle', 'estoi', 'sisdr', 'kept'),
            'ns': ('ovrl', 'sig', 'bak', 'pesq', 'estoi', 'sisdr', 'delay_ms'), 'aec': ('echo_mos', 'deg_mos', 'erle', 'sisdr', 'estoi'),
            'hpf': ('rumble_db', 'speech_db'), 'agc': ('level', 'clipped', 'room_db', 'estoi')}
 def report(rows):

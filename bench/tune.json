@@ -369,5 +369,74 @@
    "aec=1",
    "ns=0"
   ]
+ },
+ "click chosen": {
+  "cmd": [
+   "env",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "click off": {
+  "cmd": [
+   "env",
+   "CLICK=0",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "click CLKT=12": {
+  "cmd": [
+   "env",
+   "CLKT=12",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "click CLKT=24": {
+  "cmd": [
+   "env",
+   "CLKT=24",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "click CLKA=2": {
+  "cmd": [
+   "env",
+   "CLKA=2",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "click CLKA=4": {
+  "cmd": [
+   "env",
+   "CLKA=4",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
+ },
+ "click CLKQ=48": {
+  "cmd": [
+   "env",
+   "CLKQ=48",
+   "{build}/openvqe_tune"
+  ],
+  "ns": [
+   "ns=1"
+  ]
  }
 }
