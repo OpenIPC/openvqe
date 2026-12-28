@@ -291,8 +291,8 @@ up to 3 % of samples after a shout: its limiter is a separate stage, off here.
 | Engine | −46 | −36 | −26 | −16 | after a shout | room brought up, at −26 | ESTOI, at −26 |
 |---|---|---|---|---|---|---|---|
 | untouched | -46.0 | -36.0 | -26.0 | -16.0 | -12.3 | 0.0 dB | 0.97 |
-| **OpenVQE** | -22.0 | -20.3 | -20.3 | -20.2 | -17.3 | 1.2 dB | 0.97 |
-| **OpenVQE**, fixed point | -22.0 | -20.2 | -20.2 | -20.2 | -17.2 | 1.2 dB | 0.97 |
+| **OpenVQE** | -22.0 | -20.4 | -20.4 | -20.3 | -17.3 | 1.1 dB | 0.97 |
+| **OpenVQE**, fixed point | -22.0 | -20.4 | -20.4 | -20.3 | -17.3 | 1.1 dB | 0.97 |
 | SpeexDSP, float | -26.7 | -26.7 | -26.6 | -26.6 | -24.5 | 2.0 dB | 0.97 |
 | WebRTC AGC | -29.4 | -20.1 | -15.5 | -15.1 | -13.5 | 1.5 dB | 0.96 |
 | HiSilicon Hi3516EV200 | -22.1 | -16.4 | -16.0 | -15.8 | -14.3 | 4.3 dB | 0.94 |
@@ -415,7 +415,7 @@ Vendor libraries count whole, including stages we did not use.
 <!-- size -->
 | What | Code and constants | In a compressed image |
 |---|---|---|
-| **OpenVQE**, all of it | 42 KB | 29 KB |
+| **OpenVQE**, all of it | 52 KB | 35 KB |
 | SpeexDSP, fixed point, noise and echo | 85 KB | 72 KB |
 | SpeexDSP, float, noise and echo | 74 KB | 50 KB |
 | WebRTC NS, NSX, AEC and AECM | 166 KB | 119 KB |
@@ -426,7 +426,7 @@ Vendor libraries count whole, including stages we did not use.
 | Goke, whole library | 187 KB | 90 KB |
 | Rockchip 3A, whole library | 66 KB | 30 KB |
 | GTCRN, 16-bit C | 130 KB | 110 KB |
-| **OpenVQE**, fixed point, all of it | 44 KB | 31 KB |
+| **OpenVQE**, fixed point, all of it | 54 KB | 37 KB |
 | HiSilicon Hi3516CV610 TalkVQE V2, whole library | 305 KB | 159 KB |
 <!-- /size -->
 

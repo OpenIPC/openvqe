@@ -13,6 +13,7 @@
 #include "openvqe.h"
 #include "num.h"
 #include "click.h"
+#include "bands.h"
 #include <string.h>
 
 #define NMAX 256
@@ -21,7 +22,9 @@
 #define CMAX (NMAX / 2)
 #define FK0 5
 #define FK 40
-#define LMAX (HMAX / 4)
+#define OMAX (HMAX * 3)
+#define LMAX (OMAX / 4)
+#define TALK 5
 #define CEIL 1868562            /* -1 dBFS */
 #define BANDS 16
 #define B0 3
@@ -64,9 +67,14 @@ struct OpenVqe {
     int32_t hc[2][3];           /* Q28 */
     int64_t hs[2][2];
     int talk, heard;
+    num early[TALK];
+    int held;
     num level, gain, target, most;
-    int32_t ahead[LMAX + HMAX], cut;
+    int32_t ahead[LMAX], cut;
     Click click;
+    int m;
+    Bands *b;
+    int32_t top;                /* Q15 */
 };
 
 /* --- numbers --- */
@@ -174,13 +182,13 @@ static int delays_of(const OpenVqeConfig *c) { return c->aec ? c->aec_max_delay_
 static size_t up(size_t n) { return (n + 15) & ~(size_t)15; }
 
 size_t openvqe_size(const OpenVqeConfig *c) {
-    if ((c->rate != 8000 && c->rate != 16000) || c->aec_tail_ms < 8 || c->aec_tail_ms > 512 ||
+    if ((c->rate != 8000 && c->rate != 16000 && c->rate != 32000 && c->rate != 48000) || c->aec_tail_ms < 8 || c->aec_tail_ms > 512 ||
         c->aec_max_delay_ms < 0 || c->aec_max_delay_ms > 2000 ||
         (c->hpf_hz && (c->hpf_hz < 20 || c->hpf_hz > 500)) || (c->agc && (c->agc_target_db < -40 ||
         c->agc_target_db > -6 || c->agc_max_db < 0 || c->agc_max_db > 40))) return 0;
     const size_t p = (size_t)parts_of(c), d = (size_t)delays_of(c);
     return up(sizeof(OpenVqe)) + up((d + 2) * HMAX * 4) + up(d * FK * 4) + up(d * FK * 8) +
-           up(p * KMAX * sizeof(cps)) + up(p * KMAX * sizeof(cpi)) + up(p * KMAX * sizeof(num)) + up(p);
+           up(p * KMAX * sizeof(cps)) + up(p * KMAX * sizeof(cpi)) + up(p * KMAX * sizeof(num)) + up(p) + (c->rate > 16000 ? up(sizeof(Bands)) : 0);
 }
 
 OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
@@ -190,7 +198,9 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     OpenVqe *v = mem;
     char *m = (char *)mem + up(sizeof *v);
     v->c = *c;
-    v->h = c->rate / 125; v->k = v->h + 1;
+    v->m = c->rate > 16000 ? c->rate / 16000 : 1;
+    v->c.rate = c->rate / v->m;
+    v->h = v->c.rate / 125; v->k = v->h + 1;
     v->parts = parts_of(c); v->delays = delays_of(c);
     const size_t p = (size_t)v->parts, d = (size_t)v->delays;
     v->far = (int32_t *)m; m += up((d + 2) * HMAX * 4);
@@ -199,7 +209,8 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     v->X = (cps *)m; m += up(p * KMAX * sizeof(cps));
     v->W = (cpi *)m; m += up(p * KMAX * sizeof(cpi));
     v->P = (num *)m; m += up(p * KMAX * sizeof(num));
-    v->xs = (int8_t *)m;
+    v->xs = (int8_t *)m; m += up(p);
+    if (v->m > 1) { v->b = (Bands *)m; bands_init(v->b, v->m); }
     const uint32_t turn = (uint32_t)(((uint64_t)1 << 32) / (uint32_t)v->h), quarter = 1u << 30;
     int16_t *w = v->tw;
     for (int l = v->h / 4, q = 1; l >= 1; l /= 4, q *= 4)
@@ -215,7 +226,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     for (int i = 0; i < v->parts * KMAX; i++) v->P[i] = ONE;
     for (int k = 0; k < v->k; k++) { v->leak[k] = ONE; v->spp[k] = K(.5); v->follow[k] = K(.001); }
     if (c->hpf_hz) for (int i = 0; i < 2; i++) {
-        const uint32_t a = (uint32_t)(((uint64_t)c->hpf_hz << 32) / (uint32_t)c->rate);
+        const uint32_t a = (uint32_t)(((uint64_t)c->hpf_hz << 32) / (uint32_t)v->c.rate);
         const int64_t one = 1 << 30, co = sine(a + quarter), al = ((int64_t)sine(a) * (i ? 410903207 : 992008094)) >> 30;
         const int64_t n0 = ((int64_t)1 << 60) / (one + al);
         v->hc[i][0] = (int32_t)(((one + co) / 2 * n0) >> 32); v->hc[i][1] = (int32_t)((co * n0) >> 31); v->hc[i][2] = (int32_t)(((al - one) * n0) >> 32);
@@ -226,7 +237,7 @@ OpenVqe *openvqe_init(void *mem, const OpenVqeConfig *c) {
     v->most = sqr(db(c->agc_max_db));
     return v;
 }
-int openvqe_frame(const OpenVqe *v) { return v->h; }
+int openvqe_frame(const OpenVqe *v) { return v->h * v->m; }
 int openvqe_delay_ms(const OpenVqe *v) { return v->found ? v->delay * 8 : -1; }
 
 /* --- delay --- */
@@ -550,9 +561,11 @@ static void suppress(OpenVqe *v, cpi *E, int echo) {
     if (v->c.agc) {
         num a = 0, b = EPS;
         for (int k = 5; k < 55; k++) { a = add(a, p[k]); b = add(b, add(noise[k], r[k])); }
-        v->talk = v->blocks >= 16 && a > mul(K(4.), b);
+        v->talk = v->blocks < 16 || a <= mul(K(4.), b) ? 0 : v->talk < TALK ? v->talk + 1 : TALK;
     }
+    v->top = 32768;
     if (low) return; /* nothing to do */
+    int32_t top = 0;
     for (int k = 0; k < N; k++) {
         const num n = v->c.ns ? noise[k] : 0, w = dvd(ONE, add(add(n, r[k]), EPS)), post = mul(p[k], w);
         const num xi = add(mul(K(.96), mul(v->clean[k], w)), mul(K(.04), sub(post, ONE))), g = dvd(xi, add(ONE, xi));
@@ -568,7 +581,9 @@ static void suppress(OpenVqe *v, cpi *E, int echo) {
         const int32_t q = fix(sqr(least(most(g2, fl), ONE)), 15);
         const int16_t gg = (int16_t)(q > 32767 ? 32767 : q);
         E[k].r = mw(E[k].r, gg) * 2; E[k].i = mw(E[k].i, gg) * 2;
+        if (k >= 64 && k < 112) top += gg;
     }
+    v->top = top / 48;
 }
 
 /* --- level --- */
@@ -587,18 +602,24 @@ static void highpass(OpenVqe *v, int32_t *d) {
 }
 
 static void level(OpenVqe *v, int32_t *o) {
-    const int h = v->h, L = h / 4;
-    int32_t *a = v->ahead, need[HMAX + LMAX];
+    const int h = v->h * v->m, L = h / 4, talk = v->talk == TALK;
+    int32_t a[OMAX + LMAX], need[OMAX + LMAX];
+    memcpy(a, v->ahead, (size_t)L * sizeof *a);
     uint64_t sum = 0;
     for (int i = 0; i < h; i++) { const int64_t x = o[i] >> 3; sum += (uint64_t)(x * x); }
     const num e = mk64(sum / (uint32_t)h, 0);
-    if (v->talk && e > mk(687, 0)) {
-        v->level = v->heard ? mix(v->level, e, K(.01)) : e;
-        v->heard += v->heard < 1000;
+    if (!v->talk) v->held = 0;
+    else if (e > mk(687, 0)) v->early[v->held++] = e;
+    if (talk) {
+        for (int i = 0; i < v->held; i++) {
+            v->level = v->heard ? mix(v->level, v->early[i], K(.01)) : v->early[i];
+            v->heard += v->heard < 1000;
+        }
+        v->held = 0;
     }
     const num was = v->gain, down = mul(was, K(.9727)), rise = mul(was, K(1.0093));
     const num want = v->heard < 6 ? was : least(sqr(dvd(v->target, add(v->level, mk(69, 0)))), v->most);
-    v->gain = want < was ? most(want, down) : !v->talk ? was : least(want, rise);
+    v->gain = want < was ? most(want, down) : !talk ? was : least(want, rise);
     int64_t g = (int64_t)fix(was, 20) << 8;
     const int64_t step = (((int64_t)fix(v->gain, 20) << 8) - g) / h;
     for (int i = 0; i < h; i++) { g += step; a[L + i] = clip(((int64_t)o[i] * (int32_t)(g >> 8)) >> 20, 1 << 30); }
@@ -609,28 +630,36 @@ static void level(OpenVqe *v, int32_t *o) {
         need[i] = f = fit < f ? fit : f;
     }
     f = v->cut;
-    const int back = v->c.rate * 6 / 100;
+    const int back = v->c.rate * v->m * 6 / 100;
     for (int i = 0; i < h; i++) {
         f += ((1 << 30) - f) / back;
         f = need[i] < f ? need[i] : f;
         o[i] = mq(a[i], f, 30);
     }
     v->cut = f;
-    memmove(a, a + h, (size_t)L * sizeof *a);
+    memcpy(v->ahead, a + h, (size_t)L * sizeof *a);
 }
 
 void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_t *out) {
     const int h = v->h, L = v->delays + 2;
     int32_t d[HMAX], e[HMAX], y[HMAX] = {0}, x[HMAX], t[NMAX];
     cpi E[KMAX], D[KMAX], Y[KMAX];
-    for (int i = 0; i < h; i++) d[i] = near[i];
-    if (v->c.ns) click(&v->click, near, d, h, v->c.rate);
-    for (int i = 0; i < h; i++) d[i] *= 64;
+    int32_t high[OMAX], full[OMAX], *o = e;
+    int16_t mic[OMAX], wait[OMAX], low[HMAX], farlow[HMAX];
+    if (v->c.ns) { /* at the full rate: a filter smears a click */
+        click(&v->click, near, high, h * v->m, v->c.rate * v->m);
+        for (int i = 0; i < h * v->m; i++) mic[i] = (int16_t)high[i];
+        near = mic;
+        if (v->c.aec) { click_far(&v->click, far, wait, h * v->m, v->c.rate * v->m); far = wait; }
+    }
+    if (v->m > 1) {
+        bands_split(v->b, near, far, low, v->c.aec ? farlow : NULL, high);
+        near = low; far = farlow;
+    }
+    for (int i = 0; i < h; i++) d[i] = near[i] * 64;
     if (v->c.hpf_hz) highpass(v, d);
     int echo = 0;
-    int16_t wait[HMAX];
     if (v->c.aec) {
-        if (v->c.ns) { click_far(&v->click, far, wait, h, v->c.rate); far = wait; }
         for (int i = 0; i < h; i++) x[i] = far ? far[i] * 64 : 0;
         v->farat = (v->farat + 1) % L;
         memcpy(v->far + v->farat * HMAX, x, (size_t)h * 4);
@@ -645,15 +674,22 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
         for (int k = 0; k < v->k; k++) D[k] = (cpi){E[k].r + Y[k].r, E[k].i + Y[k].i};
         if (echo) { residual(v, D, E, Y); unfound(v, D, E); }
     }
+    int32_t less = 32768; /* what the filter took off below 8 kHz has to go above, too */
+    if (v->m > 1 && echo) {
+        num a = EPS, b = EPS;
+        for (int k = 64; k < 112; k++) { a = add(a, pw(E[k].r, E[k].i)); b = add(b, pw(D[k].r, D[k].i)); }
+        if (a < b) less = fix(sqr(dvd(a, b)), 15);
+    }
     suppress(v, E, echo);
     inv(v, E, t);
     for (int i = 0; i < h; i++) {
         e[i] = v->tail[i] + mw(t[i], v->win[i]) * 2;
         v->tail[i] = mw(t[h + i], v->win[h + i]) * 2;
     }
-    if (v->c.agc) level(v, e);
-    for (int i = 0; i < h; i++) {
-        const int32_t s = (e[i] + 32) >> 6;
+    if (v->m > 1) { bands_join(v->b, e, high, (v->top * (less >> 1)) >> 14, full); o = full; }
+    if (v->c.agc) level(v, o);
+    for (int i = 0; i < h * v->m; i++) {
+        const int32_t s = (o[i] + 32) >> 6;
         out[i] = (int16_t)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
     }
 }

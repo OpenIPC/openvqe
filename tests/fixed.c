@@ -102,7 +102,7 @@ static uint32_t same(int rate) {
     c.agc = 1;
     OpenVqe *v = openvqe_init(calloc(1, openvqe_size(&c)), &c);
     const int h = openvqe_frame(v), n = rate * 10 / h * h, lag = rate / 10;
-    int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), o[128];
+    int16_t *x = calloc((size_t)n, 2), *d = calloc((size_t)n, 2), o[384];
     int32_t z = 0, t = 0;
     uint32_t sum = 2166136261u;
     seed = 7;
@@ -126,10 +126,10 @@ static uint32_t same(int rate) {
 
 int main(void) {
     numbers();
-    clicks(8000); clicks(16000);
-    buzz(8000); buzz(16000);
+    clicks(8000); clicks(16000); clicks(32000); clicks(48000);
+    buzz(8000); buzz(16000); buzz(48000);
     /* a change of the engine changes these; a change of target must not */
-    static const uint32_t want[] = {0x3c11db36, 0x390a3879};
-    for (int i = 0; i < 2; i++) if (same(8000 << i) != want[i]) { bad++; printf("FAIL the output is not the one recorded\n"); }
+    static const uint32_t want[] = {0x2fc35541, 0xa2ab500a, 0x833a9fa4, 0x7f25d227};
+    for (int i = 0; i < 4; i++) if (same((const int[]){8000, 16000, 32000, 48000}[i]) != want[i]) { bad++; printf("FAIL the output is not the one recorded\n"); }
     return bad != 0;
 }
