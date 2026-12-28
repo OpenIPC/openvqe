@@ -64,7 +64,7 @@ def tables():
     ck = ['| Engine | soft: quieter by | ESTOI | DNSMOS | loud: quieter by | ESTOI | DNSMOS |', '|---' * 7 + '|']
     for e in names:
         q = [m.get((e, 'click', c, '16000')) for c in ('soft', 'loud')]
-        if all(q): ck.append(f'| {label(e)} | ' + ' | '.join(f'{x["click_db"] + 0:.1f} dB | {x["estoi"]:.2f} | {x["ovrl"]:.2f}'.replace('-0.0', '0.0') for x in q) + ' |')
+        if all(q): ck.append(f'| {label(e)} | ' + ' | '.join((f'{x["click_db"]:.1f} dB'.replace('-0.0', '0.0') if 'click_db' in x else '–') + f' | {x["estoi"]:.2f} | {x["ovrl"]:.2f}' for x in q) + ' |')
     t['clicks'] = ck
     ec = ['| Engine | removed, raw | removed, aligned | echo rating, raw | aligned | talker ESTOI, 0 dB | 10 dB |', '|---' * 7 + '|']
     for e in names:

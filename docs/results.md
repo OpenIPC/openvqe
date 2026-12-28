@@ -124,7 +124,7 @@ talker survives, with the echo as loud as they are, and 10 dB below.
 | SpeexDSP, float | 4.3 dB | 6.0 dB | 3.00 | 3.32 | 0.67 | 0.86 |
 | WebRTC AEC | 6.7 dB | 14.0 dB | 3.36 | 4.41 | 0.59 | 0.79 |
 | WebRTC AECM | 15.0 dB | 15.1 dB | 4.26 | 4.28 | 0.38 | 0.59 |
-| **OpenVQE** ² | 23.3 dB | 23.1 dB | 4.06 | 4.11 | 0.67 | 0.87 |
+| **OpenVQE** ² | 23.4 dB | 23.1 dB | 4.08 | 4.13 | 0.67 | 0.87 |
 | SpeexDSP, float ² | 9.0 dB | 12.4 dB | 2.74 | 3.14 | 0.70 | 0.86 |
 | WebRTC AEC and NS, float ² | 8.5 dB | 16.7 dB | 2.97 | 3.91 | 0.57 | 0.78 |
 | HiSilicon Hi3516EV200 | 2.9 dB | 7.6 dB | 2.97 | 3.76 | 0.61 | 0.81 |
@@ -186,7 +186,7 @@ and 4 s of the talker alone.
 | SpeexDSP, float | 3.1 dB | 5.1 dB | 6.6 dB | 4.7 dB | 0.65, -0.5 dB | 0.83, -0.5 dB | 0.70, -0.5 dB |
 | WebRTC AEC | 8.3 dB | 14.0 dB | 13.9 dB | 7.7 dB | 0.62, -2.5 dB | 0.82, -1.4 dB | 0.61, -4.1 dB |
 | WebRTC AECM | 13.5 dB | 16.9 dB | 14.6 dB | 13.9 dB | 0.30, -9.2 dB | 0.41, -7.3 dB | 0.38, -8.4 dB |
-| **OpenVQE** ² | 14.7 dB | 21.4 dB | 21.8 dB | 23.5 dB | 0.61, -2.7 dB | 0.79, -1.3 dB | 0.69, -1.6 dB |
+| **OpenVQE** ² | 15.7 dB | 21.4 dB | 22.0 dB | 23.4 dB | 0.61, -2.7 dB | 0.80, -1.3 dB | 0.69, -1.6 dB |
 | SpeexDSP, float ² | 4.6 dB | 10.6 dB | 13.9 dB | 10.4 dB | 0.66, -1.3 dB | 0.82, -1.1 dB | 0.73, -1.4 dB |
 | WebRTC AEC and NS, float ² | 13.2 dB | 19.5 dB | 17.3 dB | 10.0 dB | 0.59, -5.0 dB | 0.77, -3.1 dB | 0.60, -4.2 dB |
 | HiSilicon Hi3516EV200 | 6.2 dB | 6.0 dB | 6.2 dB | 2.7 dB | 0.59, -1.1 dB | 0.78, -0.7 dB | 0.65, -1.1 dB |
@@ -214,7 +214,7 @@ crystals can be:
 | SpeexDSP, float | 4.9 dB | 1.7 dB | 1.7 dB | 0.88 | 0.82 | 0.82 |
 | WebRTC AEC | 12.3 dB | 10.6 dB | 11.8 dB | 0.80 | 0.78 | 0.78 |
 | WebRTC AECM | 12.9 dB | 13.0 dB | 12.7 dB | 0.59 | 0.61 | 0.61 |
-| **OpenVQE** ² | 16.8 dB | 15.0 dB | 15.8 dB | 0.87 | 0.84 | 0.84 |
+| **OpenVQE** ² | 16.6 dB | 14.7 dB | 15.5 dB | 0.87 | 0.83 | 0.84 |
 | SpeexDSP, float ² | 11.6 dB | 8.0 dB | 7.2 dB | 0.89 | 0.83 | 0.83 |
 | WebRTC AEC and NS, float ² | 15.4 dB | 13.0 dB | 14.9 dB | 0.79 | 0.77 | 0.77 |
 | HiSilicon Hi3516EV200 | 9.7 dB | 7.1 dB | 7.5 dB | 0.83 | 0.82 | 0.82 |

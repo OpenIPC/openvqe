@@ -42,6 +42,7 @@ typedef struct {
     int skip;                  /* samples of the last click still to pass */
     int count, idle;           /* clicks alike; samples since the last */
     int heard;
+    int16_t far[CL_LOOK];      /* the speaker, to wait as long as the microphone does */
 } Click;
 
 static inline int32_t cl_abs(int32_t a) { return a < 0 ? -a : a; }
@@ -88,6 +89,14 @@ static void cl_look(Click *c, int32_t *d, int ms) {
     } else if (c->count <= 1) { c->size = top; c->count = 1; c->idle = c->jumps = c->oneway = 0; c->last = jump; c->back = 512; }
     else c->count--;
     c->skip = end + 1;
+}
+
+/* The speaker 2 ms later, so that its echo is as far behind it as ever.
+ * in may be NULL: silence. */
+static void click_far(Click *c, const int16_t *in, int16_t *out, int n, int rate) {
+    const int late = rate / 500;
+    for (int i = 0; i < n; i++) out[i] = i < late ? c->far[i] : in ? in[i - late] : 0;
+    for (int i = 0; i < late; i++) c->far[i] = in ? in[n - late + i] : 0;
 }
 
 /* n samples in, n out, 2 ms later. n is at most 128. */

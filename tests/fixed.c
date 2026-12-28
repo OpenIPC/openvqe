@@ -129,7 +129,7 @@ int main(void) {
     clicks(8000); clicks(16000);
     buzz(8000); buzz(16000);
     /* a change of the engine changes these; a change of target must not */
-    static const uint32_t want[] = {0x4f4d70ce, 0xdd2f7e3d};
+    static const uint32_t want[] = {0x3c11db36, 0x390a3879};
     for (int i = 0; i < 2; i++) if (same(8000 << i) != want[i]) { bad++; printf("FAIL the output is not the one recorded\n"); }
     return bad != 0;
 }

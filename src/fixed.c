@@ -628,7 +628,9 @@ void openvqe_process(OpenVqe *v, const int16_t *near, const int16_t *far, int16_
     for (int i = 0; i < h; i++) d[i] *= 64;
     if (v->c.hpf_hz) highpass(v, d);
     int echo = 0;
+    int16_t wait[HMAX];
     if (v->c.aec) {
+        if (v->c.ns) { click_far(&v->click, far, wait, h, v->c.rate); far = wait; }
         for (int i = 0; i < h; i++) x[i] = far ? far[i] * 64 : 0;
         v->farat = (v->farat + 1) % L;
         memcpy(v->far + v->farat * HMAX, x, (size_t)h * 4);

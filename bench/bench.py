@@ -225,16 +225,22 @@ def score_ns(c, out):
     r['sig'], r['bak'], r['ovrl'] = dnsmos(x)
     return r
 
-def score_click(c, out):
-    """As for noise, and how much quieter the clicks in the pauses got, above
-    300 Hz, against the talker."""
-    r = score_ns(c, out); ref, near = load(c['ref']), load(c['near']); x, _ = align(load(out), ref)
-    a = (x @ ref) / (ref @ ref); hp = butter(4, 300, 'hp', fs=FS, output='sos'); x, near = sosfilt(hp, x) / a, sosfilt(hp, near)
+def click_db(ref, near, x, at):
+    """How much quieter the clicks in the pauses got, above 300 Hz, against the
+    talker. None if there is no talker left to measure against, or no click in
+    a pause."""
+    a = (x @ ref) / (ref @ ref)
+    if not a > 1e-3: return None
+    hp = butter(4, 300, 'hp', fs=FS, output='sos'); x, near = sosfilt(hp, x) / a, sosfilt(hp, near)
     e = lambda y, t: (y[t - FS // 500:t + 3 * FS // 500] ** 2).sum() + 1e-12
     quiet = active_rms(ref) * .01; warm = 2 * FS  # an engine may take 2 s to learn them
-    q = [10 * np.log10(e(near, t) / e(x, t)) for t in c['at'] if t > warm and np.sqrt((ref[t - 320:t + 320] ** 2).mean()) < quiet]
-    if q: r['click_db'] = float(np.median(q))
-    return r
+    q = [10 * np.log10(e(near, t) / e(x, t)) for t in at if t > warm and np.sqrt((ref[t - 320:t + 320] ** 2).mean()) < quiet]
+    return float(np.median(q)) if q else None
+
+def score_click(c, out):
+    r = score_ns(c, out); ref = load(c['ref'])
+    v = click_db(ref, load(c['near']), align(load(out), ref)[0], c['at'])
+    return r if v is None else r | {'click_db': v}
 
 def score_hpf(c, out):
     r, a = wavfile.read(c['near']); _, b = wavfile.read(out); q = np.fft.rfftfreq(len(a), 1 / r)

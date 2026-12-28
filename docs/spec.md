@@ -98,8 +98,9 @@ How far a click has to stand over its surroundings (`CLKT`, `CLKQ`) trades click
 against speech taken for one: 12 in place of 16 cost up to 3 dB of SI-SDR. How long it may ring
 (`CLKA`) was also looked at on recordings of two cameras, which are not in this repository.
 After scoring, a buzz like a saw's teeth was found to be taken for clicks and driven to full scale; it is now
-left alone (`ctest -R fixed-same`). That changed none of the click and noise outputs and 4 of the 240 with echo
-and noise, which were scored again.
+left alone (`ctest -R fixed-same`). In review the speaker was found to reach the echo canceller 2 ms before
+the microphone, which hid echoes near the end of the search for seconds; both now wait alike (`ctest -R ticking`).
+Neither changed a click or noise output; echo with noise reduction was scored again.
 
 Until December 2026 the fixed-point build dropped one bin, at a quarter of the sample rate: -(-32768) does
 not fit in 16 bits. All its scores were taken again after the fix.

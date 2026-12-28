@@ -14,6 +14,7 @@ if [ ! -x .venv/bin/python ]; then
     if command -v uv >/dev/null; then uv venv -p 3.13 .venv; uv pip install -p .venv/bin/python -r bench/requirements.txt
     else python3.13 -m venv .venv; .venv/bin/pip install -r bench/requirements.txt; fi
 fi
+.venv/bin/python tests/scores.py
 python3 bench/fetch_data.py
 python3 bench/fetch_models.py
 .venv/bin/python bench/bench.py --split test ${1:+--engines "$1"} --jobs "${JOBS:-$(nproc)}" --out work/reproduce.json > work/reproduce.md
